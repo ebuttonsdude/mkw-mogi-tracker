@@ -65,9 +65,42 @@ class DiscordActivityTests(unittest.TestCase):
         self.assertEqual(build_activity('mogi', snapshot, {})['state'], 'No team highlighted')
 
     def test_ffa_and_missing_identity(self):
-        result = build_activity('ffa', self.snapshot(), {'highlight_player_id': 'a'}, lounge_rank='Gold')
-        self.assertIn('Lounge: Gold', result['state'])
+        result = build_activity('ffa', self.snapshot(), {'highlight_player_id': 'a'},
+                                current_course='Rainbow Road')
+        self.assertEqual(result['details'], 'Mogi FFA | 1 race scored | Rainbow Road')
+        self.assertEqual(result['state'], 'Alice: 15 pts (#1) | 0 / 0')
         self.assertEqual(build_activity('ffa', self.snapshot(), {})['state'], 'No player highlighted')
+        self.assertIn('Current course unknown', build_activity('ffa', self.snapshot(), {})['details'])
+
+    def test_ffa_gaps_follow_overlay_order_and_net_points_without_mutation(self):
+        from copy import deepcopy
+        snapshot = self.snapshot()
+        snapshot['players'] += [
+            {'id': 'c', 'name': 'Carol', 'points': 30},
+            {'id': 'd', 'name': 'Dan', 'points': -5},
+            {'id': 'foreign', 'name': 'Foreign', 'points': 999, 'session_id': 'other'}]
+        original = deepcopy(snapshot)
+        for player_id, expected in (
+            ('c', 'Carol: 30 pts (#1) | 0 / 0'),
+            ('a', 'Alice: 15 pts (#2) | -15 / -15'),
+            ('b', 'Bob: 15 pts (#2) | 0 / -15'),
+            ('d', 'Dan: -5 pts (#4) | -20 / -35'),
+            ('foreign', 'No player highlighted'),
+        ):
+            with self.subTest(player_id=player_id):
+                result = build_activity('ffa', snapshot, {'highlight_player_id': player_id})
+                self.assertEqual(result['state'], expected)
+        self.assertEqual(snapshot, original)
+
+    def test_ffa_unicode_course_and_name_fit_discord_fields(self):
+        snapshot = self.snapshot()
+        snapshot['players'][0]['name'] = '日本語' * 100
+        result = build_activity('ffa', snapshot, {'highlight_player_id': 'a'},
+                                current_course='虹の道' * 100)
+        self.assertIn('虹の道', result['details'])
+        self.assertIn('0 / 0', result['state'])
+        for field in ('details', 'state'):
+            self.assertLessEqual(len(result[field].encode('utf-8')), 128)
 
     def test_unicode_limits_and_overflow(self):
         snapshot = self.snapshot()

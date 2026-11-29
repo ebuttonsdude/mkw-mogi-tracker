@@ -330,19 +330,8 @@ class Application:
         snapshot = snapshot if snapshot is not None else self._session_snapshot()
         capture = getattr(self.capture, 'state', {})
         course = capture.get('course') if capture.get('session_id') == snapshot['session']['id'] else None
-        rank = None
-        if self.tracker_mode == 'ffa':
-            player = next((p for p in snapshot['players']
-                           if p['id'] == self.settings['overlay']['highlight_player_id']), None)
-            # Read only already-fetched, unambiguous exact-name data. Never schedule a lookup.
-            if player:
-                with self.lounge.lock:
-                    matches = [entry['data'] for entry in self.lounge.cache.values()
-                               if entry.get('data') and entry['data'].get('name') == player['name']]
-                if len(matches) == 1:
-                    rank = matches[0].get('division')
         self.discord.publish(build_activity(self.tracker_mode, snapshot, self.settings['overlay'],
-                                            current_course=course, lounge_rank=rank))
+                                            current_course=course))
 
     def _sync_overlay_visibility(self):
         """Consume live phase edges once; manual controls win between edges."""

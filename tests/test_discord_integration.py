@@ -55,3 +55,25 @@ class DiscordIntegrationTests(unittest.TestCase):
         self.app.update_settings({'discord_enabled': True, 'discord_application_id': '123456789012345678'})
         self.assertEqual(self.rpc.publish.call_args.args[0]['state'], 'No team highlighted')
         self.assertEqual(self.app.snapshot()['discord_status'], 'Test status')
+
+    def test_ffa_current_course_is_session_scoped_and_lounge_is_unused(self):
+        self.app.switch_tracker_mode('ffa', self.app.store.active_session()['id'])
+        self.app.settings['discord_enabled'] = True
+        self.app.settings['overlay']['highlight_player_id'] = 'a'
+        session_id = self.app.store.active_session()['id']
+        snapshot = {'session': {'id': session_id}, 'races': [], 'teams': [],
+                    'players': [{'id': 'a', 'name': 'Alice', 'points': 10},
+                                {'id': 'b', 'name': 'Bob', 'points': 30}]}
+        for capture_session, course, expected in (
+            (session_id, 'Rainbow Road', 'Rainbow Road'),
+            ('other', 'Rainbow Road', 'Current course unknown'),
+            (session_id, None, 'Current course unknown'),
+        ):
+            with self.subTest(capture_session=capture_session, course=course), \
+                    patch.object(self.app, 'capture') as capture, \
+                    patch.object(self.app, 'lounge', new=object()):
+                capture.state = {'session_id': capture_session, 'course': course}
+                self.app._sync_discord(snapshot)
+                activity = self.rpc.publish.call_args.args[0]
+                self.assertEqual(activity['details'], f'Mogi FFA | 0 races scored | {expected}')
+                self.assertEqual(activity['state'], 'Alice: 10 pts (#2) | -20 / -20')

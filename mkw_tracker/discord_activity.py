@@ -1,5 +1,7 @@
 """Pure, bounded Discord status text from the active scoring snapshot."""
 
+from .reports import _standings
+
 
 # Remote reference only; no artwork or user-uploaded theme images are distributed.
 # Source and third-party hosting boundary are documented in ATTRIBUTION.md.
@@ -22,7 +24,7 @@ def _change(value):
     return 'unknown' if value is None else f'{value:+d}'
 
 
-def build_activity(mode, snapshot, overlay_settings, *, current_course=None, lounge_rank=None):
+def build_activity(mode, snapshot, overlay_settings, *, current_course=None):
     """No I/O or inferred identity; ranks are competition ranks of net points.
 
     Teams use a compact net-score summary rather than a crowded member list.
@@ -40,13 +42,16 @@ def build_activity(mode, snapshot, overlay_settings, *, current_course=None, lou
         teams = [t for t in snapshot['teams'] if t.get('session_id', session_id) == session_id]
         count = sum(bool(r.get('revision')) for r in races)
         if mode == 'ffa':
+            players = _standings([dict(p) for p in players])
             player = next((p for p in players if p['id'] == overlay_settings.get('highlight_player_id')), None)
-            details = f'Mogi FFA | {count} races scored'
+            course = _text(current_course, 80) if current_course else 'Current course unknown'
+            details = f"Mogi FFA | {count} {'race' if count == 1 else 'races'} scored | {course}"
             state = 'No player highlighted'
             if player:
-                state = f"{_text(player['name'], 40)}: {player['points']} pts (#{_rank(player, players)})"
-                if lounge_rank:
-                    state += f' | Lounge: {_text(lounge_rank, 30)}'
+                gap_above = -(player['gap_above'] or 0)
+                gap_leader = player['points'] - players[0]['points']
+                state = (f"{_text(player['name'], 40)}: {player['points']} pts (#{player['rank']})"
+                         f' | {gap_above} / {gap_leader}')
         else:
             team = next((t for t in teams if t['id'] == overlay_settings.get('highlight_team_id')), None)
             details = f"Mogi Teams · {count} {'race' if count == 1 else 'races'}"
