@@ -98,6 +98,14 @@ Scores are calculated from finishing positions, not the game’s displayed point
 
 ![Team standings with fictional example players](images/standings.png)
 
+### Mark yourself and check Statistics
+
+Click **Set as you** on your player row in **Standings**. Your row and your current team stand out on the dashboard and OBS browser overlay. This takes priority over manual highlights on every source, including the main highlight used by optional Discord presence. Click another player's button to switch, or **Clear You** to go back to the saved highlights.
+
+Each folder remembers its own choice. To add yourself to an older session, open **Race history**, load its folder, then mark your row in **Standings**. You don't need to re-enter any results.
+
+Open **Statistics** to see each finisher’s best place, average finish and podium count (first through third). The course table counts confirmed races and averages every finish on that course. With all twelve positions filled, the room average is always 6.5. Mark yourself to compare your own average by course and across the session. A dash means you have no confirmed finish there. Corrections replace the previous result; penalties change points, not places.
+
 ## Enter a race manually
 
 1. In **Standings**, add the twelve players. For teams, add teams and assign each player.

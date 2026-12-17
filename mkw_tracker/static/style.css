@@ -3,6 +3,20 @@
 .auto-refresh{display:flex;align-items:center;gap:8px;white-space:nowrap}.auto-refresh input{width:18px;min-height:18px}.header-actions{flex-wrap:wrap}.capture-card{border-top:1px solid var(--line);padding-top:20px;margin-top:20px}.capture-card h3{margin:0}.capture-screenshot{display:block;width:100%;max-width:960px;height:auto;border:1px solid var(--line);border-radius:6px;margin:16px 0}.capture-placement{background:var(--input);padding:12px;border:1px solid var(--line);border-radius:6px;display:grid;gap:10px}.capture-placement p{margin:0;overflow-wrap:anywhere}.review-reasons{color:var(--amber)}
 /* Let the mobile standings shrink around their independently scrollable tables. */
 .standings > .panel{min-width:0}
+tr.is-you { background: color-mix(in srgb, var(--teal) 15%, var(--panel)); outline: 2px solid var(--teal); outline-offset: -2px; }
+.you-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 12px; background: var(--teal); color: var(--accent-text); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+#overlay-you, #stats-title, #session-stats td:first-child { overflow-wrap: anywhere; }
+#session-stats td:first-child { min-width: 6rem; }
+#stats-courses .course-title { min-width: 0; flex-wrap: wrap; }
+#stats-tables { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; }
+#stats-tables > div { min-width: 0; }
+#stats-tables :is(td, th):not(:first-child) { text-align: right; }
+#stats-you, .your-average { font-weight: 700; color: var(--teal); font-variant-numeric: tabular-nums; }
+@media(max-width:1100px) { #stats-tables { grid-template-columns: minmax(0, 1fr); } }
+@media(max-width:600px) {
+  #stats-tables :is(td, th) { padding-inline: 4px; }
+  #session-stats td:first-child { min-width: 4.5rem; }
+}
 @media(max-width:1000px){.standings{grid-template-columns:minmax(0,1fr)}}
 
 .race-drag { cursor: grab; user-select: none; }

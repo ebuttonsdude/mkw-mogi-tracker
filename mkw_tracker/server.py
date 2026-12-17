@@ -323,6 +323,20 @@ class Application:
             self._sync_discord()
             return deepcopy(self.settings)
 
+    @staticmethod
+    def _session_overlay_settings(snapshot, overlay):
+        """Apply You to the live display, never to the saved source preferences."""
+        settings = deepcopy(overlay)
+        you = snapshot['session'].get('you_player_id')
+        if you is not None:
+            player = next((p for p in snapshot['players'] if p['id'] == you), None)
+            if player:
+                settings.update(highlight_player_id=you, highlight_team_id=player['team_id'])
+        elif snapshot['session'].get('format') == 'teams':
+            # A manual FFA preference must not select a player in Teams.
+            settings['highlight_player_id'] = None
+        return settings
+
     def _sync_discord(self, snapshot=None):
         self.discord.configure(self.settings['discord_enabled'], self.settings['discord_application_id'])
         if not self.settings['discord_enabled']:
@@ -330,7 +344,8 @@ class Application:
         snapshot = snapshot if snapshot is not None else self._session_snapshot()
         capture = getattr(self.capture, 'state', {})
         course = capture.get('course') if capture.get('session_id') == snapshot['session']['id'] else None
-        self.discord.publish(build_activity(self.tracker_mode, snapshot, self.settings['overlay'],
+        overlay = self._session_overlay_settings(snapshot, self.settings['overlay'])
+        self.discord.publish(build_activity(self.tracker_mode, snapshot, overlay,
                                             current_course=course))
 
     def _sync_overlay_visibility(self):
@@ -436,7 +451,7 @@ class Application:
                 for row in rows:
                     row['gap_leader'] = rows[0]['points'] - row['points']
             folder = next(f for f in snapshot['folders'] if f['id'] == snapshot['session']['folder_id'])
-            overlay_settings = deepcopy(display['overlay'])
+            overlay_settings = self._session_overlay_settings(snapshot, display['overlay'])
             if overlay_settings['highlight_team_id'] not in {t['id'] for t in snapshot['teams']}:
                 overlay_settings['highlight_team_id'] = None
             return {'theme': theme, 'font': font, 'settings': overlay_settings, 'visible': self.overlay_visible,
@@ -459,7 +474,7 @@ class Application:
             player['gap_leader'] = players[0]['points'] - player['points']
             player['previous_rank'] = previous.get(player['id'])
             player['rank_change'] = (previous[player['id']] - player['rank'] if player['id'] in previous else None)
-        settings = deepcopy(display['overlay'])
+        settings = self._session_overlay_settings(snapshot, display['overlay'])
         settings.update(layout='players', show_players=False, highlight_team_id=None)
         if settings['highlight_player_id'] not in colors:
             settings['highlight_player_id'] = None
@@ -772,6 +787,12 @@ def make_server(app, port=8765, host="127.0.0.1"):
                     with app.lock:
                         snapshot = app.snapshot()
                     self._send(200, snapshot)
+                elif path == "/api/session/stats":
+                    with app.lock:
+                        stats = app.store.session_stats()
+                        for row in stats["courses"]:
+                            row["icon_url"] = app.course_images.icon_url(row["course"])
+                    self._send(200, stats)
                 elif path == "/api/fonts":
                     with app.lock:
                         app.font_library.refresh()
@@ -1168,6 +1189,10 @@ def make_server(app, port=8765, host="127.0.0.1"):
                     return app.obs_connection.forget_password()
                 if self.command == "POST" and path == "/api/sessions":
                     return store.create_session(data.get("name"), data.get("expected_session_id"))
+                if self.command == "PATCH" and path == "/api/session/you":
+                    if set(data) != {"player_id", "expected_session_id"}:
+                        raise ValueError("Provide expected_session_id and player_id (null to clear).")
+                    return store.set_you_player(data["player_id"], data["expected_session_id"])
                 if self.command == "POST" and re.fullmatch(r"/api/folders/[^/]+/race-order", path):
                     if set(data) != {'race_ids', 'expected_ids'}:
                         raise ValueError('Expected the previous and new race order')

@@ -19,7 +19,8 @@ try { folderExpansion = JSON.parse(localStorage.getItem(folderExpansionKey) || '
   if (!folderExpansion || typeof folderExpansion !== 'object' || Array.isArray(folderExpansion)) folderExpansion = {}; } catch { /* Storage may be unavailable. */ }
 // Each view owns its sections, keeping background capture and drafts intact.
 const tabSections = {
-  standings: ['team-section', 'player-section', 'ww-section'], capture: ['capture-section', 'review-section'],
+  standings: ['team-section', 'player-section', 'ww-section'], statistics: ['session-stats'],
+  capture: ['capture-section', 'review-section'],
   videos: ['import-section', 'videos-section'], history: ['history-section', 'manual-section', 'editor-panel', 'timing-panel', 'evidence-panel', 'penalty-panel', 'ww-editor-panel'],
   chapters: ['recordings-section'], overlays: ['overlay-section'], settings: ['settings-section', 'discord-section', 'backup-section', 'experimental-section']
 };
@@ -33,6 +34,7 @@ function selectTab(name, focus = false) {
     const tab = $(`tab-${key}`); tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1;
   });
   OverlaySources.setTab(name === 'overlays');
+  if (name === 'statistics' && state) loadSessionStats();
   try { localStorage.setItem('mkw-active-tab', name); } catch { /* Views work without storage. */ }
   if (focus) $(`tab-${name}`).focus();
 }
@@ -44,7 +46,8 @@ function setupTabs() {
     ids.forEach((id) => panel.append($(id))); main.insertBefore(panel, main.querySelector('footer'));
     const tab = $(`tab-${name}`); tab.addEventListener('click', () => selectTab(name));
     tab.addEventListener('keydown', (event) => {
-      const keys = Object.keys(tabSections); let index = keys.indexOf(name);
+      const keys = Object.keys(tabSections).filter(key => !$('tab-' + key).hidden);
+      let index = keys.indexOf(name);
       if (event.key === 'ArrowRight' || event.key === 'ArrowDown') index = (index + 1) % keys.length;
       else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') index = (index + keys.length - 1) % keys.length;
       else if (event.key === 'Home') index = 0;
@@ -644,6 +647,8 @@ function renderModeControl() {
 function renderTrackerMode() {
   const ww = state.tracker_mode === 'ww';
   document.body.dataset.trackerMode = state.tracker_mode || 'mogi';
+  $('tab-statistics').hidden = ww;
+  if (ww && activeTab === 'statistics') selectTab('standings');
   renderModeControl();
   modeText('product-description', 'Personal VR · Worldwides · Recording chapters', 'Mogi FFA · Individual scores · Recording chapters');
   modeText('player-help', '', 'Twelve individual players. Rename a player without losing their history.');
@@ -799,6 +804,72 @@ function openWWEditor(id) {
   $('ww-editor-panel').scrollIntoView({block: 'start'});
   form.elements.position.focus();
 }
+let statsRequest = 0;
+async function loadSessionStats() {
+  const request = ++statsRequest;
+  const sessionId = state.session.id;
+  const panel = $('session-stats');
+  const folder = state.folders.find(item => item.id === state.session.folder_id);
+  $('stats-title').textContent = `Session statistics · ${folder?.name || sessionId}`;
+  const current = () => request === statsRequest && activeTab === 'statistics' && state.session.id === sessionId;
+  if (panel.dataset.session !== sessionId) {
+    panel.dataset.session = sessionId;
+    $('stats-summary').textContent = 'Loading statistics…';
+    $('stats-you').textContent = '';
+    $('stats-tables').hidden = true;
+  }
+  try {
+    const stats = await api('/api/session/stats');
+    if (!current()) return;
+    if (stats.session_id !== sessionId) throw new Error('Session changed. Refresh to see its statistics.');
+    renderSessionStats(stats);
+  } catch (error) {
+    if (!current()) return;
+    $('stats-summary').textContent = error.message;
+    $('stats-you').textContent = '';
+    $('stats-tables').hidden = true;
+  }
+}
+function renderSessionStats(stats) {
+  const marked = stats.you_player_id != null;
+  const count = stats.courses.reduce((total, course) => total + course.race_count, 0);
+  const average = value => Number.isFinite(value) ? value.toFixed(2) : '—';
+  $('stats-summary').textContent = count
+    ? `${count} confirmed ${count === 1 ? 'race' : 'races'} · Podiums count finishes in the top three.`
+    : 'No confirmed races in this session yet.';
+  $('stats-you').textContent = marked
+    ? `Your average finish: ${average(stats.your_average_finish)}`
+    : 'Choose “Set as you” in Standings to see your average finish.';
+  $('stats-tables').hidden = !count;
+  if (!count) return;
+  const [players, playerRows] = table(['Player', 'Races', 'Best finish', 'Average finish', 'Podiums']);
+  for (const player of stats.players) {
+    const row = el('tr');
+    const name = cell(row, player.name);
+    if (player.player_id === stats.you_player_id) markYou(row, name);
+    if (!player.active) name.append(el('span', 'Archived', 'muted'));
+    cell(row, player.race_count);
+    cell(row, player.best_finish);
+    cell(row, average(player.average_finish));
+    cell(row, player.podium_count);
+    playerRows.append(row);
+  }
+  const [courses, courseRows] = table(['Course', 'Races', 'Room average', ...(marked ? ['Your average'] : [])]);
+  for (const course of stats.courses) {
+    const row = el('tr');
+    cell(row, courseTitle(course));
+    cell(row, course.race_count);
+    cell(row, average(course.average_finish));
+    if (marked) cell(row, average(course.your_average_finish), 'your-average');
+    courseRows.append(row);
+  }
+  $('stats-players').replaceChildren(players);
+  $('stats-courses').replaceChildren(courses);
+}
+function markYou(row, name, label = 'You') {
+  row.classList.add('is-you');
+  name.append(el('span', label, 'you-badge'));
+}
 let readerDefaultApplied = false;
 function render() {
   if (!readerDefaultApplied) {
@@ -833,6 +904,11 @@ function render() {
     return;
   }
   const ffa = state.tracker_mode === 'ffa';
+  const you = state.players.find(player => player.id === state.session.you_player_id);
+  $('overlay-you').hidden = !you;
+  $('overlay-you').textContent = you
+    ? `You: ${you.name}. This session’s selection overrides manual highlights on all sources. Clear it in Standings to use the saved highlights.`
+    : '';
   const room = state.room || {};
   $('logged-races').textContent = `Races logged: ${room.logged_races ?? 0} · Results confirmed: ${room.scored_races ?? 0} / ${room.expected_races ?? 12}`;
   $('player-count').textContent = `Recorded players: ${state.players.length}`;
@@ -851,7 +927,10 @@ function render() {
   const rankedTeams = [...state.teams].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   rankedTeams.forEach((team, index) => {
     const displayTeam = state.display_standings?.teams.find((entry) => same(entry.id, team.id));
-    const row = el('tr'); row.classList.add('team-colored'); row.style.setProperty('--team-color', displayTeam?.color || 'var(--teal)'); cell(row, `${displayTeam?.rank || index + 1}. ${team.name}`); cell(row, team.points, 'points'); cell(row, team.penalty_points || 0, 'penalty-points');
+    const row = el('tr'); row.classList.add('team-colored'); row.style.setProperty('--team-color', displayTeam?.color || 'var(--teal)');
+    const name = cell(row, `${displayTeam?.rank || index + 1}. ${team.name}`);
+    if (team.id === you?.team_id) markYou(row, name, 'Your team');
+    cell(row, team.points, 'points'); cell(row, team.penalty_points || 0, 'penalty-points');
     cell(row, index ? `${rankedTeams[index - 1].points - team.points} points` : 'Leader', 'team-gap');
     const controls = el('div', undefined, 'row-actions');
     controls.append(button('Rename', async () => {
@@ -881,7 +960,12 @@ function render() {
     ? (state.display_standings?.players || []).map(player => rosterById.get(String(player.id))).filter(Boolean)
     : [...state.players].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   rankedPlayers.forEach((player, index) => {
-    const row = el('tr'); const displayPlayer = state.display_standings?.players.find((entry) => same(entry.id, player.id)); if (displayPlayer?.color) { row.classList.add('team-colored'); row.style.setProperty('--team-color', displayPlayer.color); } cell(row, ffa ? displayPlayer?.rank || index + 1 : index + 1, 'player-number'); cell(row, player.name, 'player-name');
+    const row = el('tr'); const displayPlayer = state.display_standings?.players.find((entry) => same(entry.id, player.id));
+    if (displayPlayer?.color) { row.classList.add('team-colored'); row.style.setProperty('--team-color', displayPlayer.color); }
+    cell(row, ffa ? displayPlayer?.rank || index + 1 : index + 1, 'player-number');
+    const name = cell(row, player.name, 'player-name');
+    const marked = player === you;
+    if (marked) markYou(row, name);
     if (!ffa) {
       const select = el('select'); select.setAttribute('aria-label', `Team for ${player.name}`);
       options(select, state.teams, 'Unassigned', player.team_id);
@@ -899,6 +983,16 @@ function render() {
       cell(row, Number.isInteger(change) && change !== 0 ? `${change > 0 ? '▲' : '▼'}${Math.abs(change)}` : '—');
     }
     const controls = el('div', undefined, 'row-actions');
+    const toggle = button(marked ? 'Clear You' : 'Set as you', async () => {
+      await api('/api/session/you', 'PATCH', {
+        player_id: marked ? null : player.id, expected_session_id: player.session_id,
+        expected_tracker_mode: ffa ? 'ffa' : 'mogi'
+      });
+      await refresh(false, true);
+      message(marked ? 'Player marker cleared for this session.' : `You: ${player.name} · saved for this session.`);
+    });
+    toggle.setAttribute('aria-label', marked ? `Clear You for ${player.name}` : `Set as you: ${player.name}`);
+    controls.append(toggle);
     controls.append(button('Rename', async () => {
       const name = window.prompt('Player name', player.name);
       if (name === null) return;
@@ -920,7 +1014,7 @@ function render() {
   }
 }
 async function refresh(background = false, afterCurrent = false) {
-  // A reorder requires a snapshot started after its write. Other callers
+  // Reorders and You changes require a snapshot started after their write. Other callers
   // still coalesce overlapping polls/refreshes without waiting.
   while (refreshing) {
     if (!afterCurrent) return;
@@ -954,6 +1048,8 @@ async function refresh(background = false, afterCurrent = false) {
       renderImports(false);
       $('capture').textContent = captureStatus();
     } else render();
+    // Statistics is read-only, so it can follow a folder change even during an edit.
+    if (activeTab === 'statistics') loadSessionStats();
     if (background) window.scrollTo(scroll);
   } finally { refreshing = null; finish(); }
 }

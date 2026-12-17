@@ -46,7 +46,7 @@ def main():
                 page.goto(base)
                 page.locator('#auto-refresh').uncheck()
                 page.wait_for_function('!refreshing')
-                expect(page.locator('[role=tab]')).to_have_count(7)
+                expect(page.locator('[role=tab]')).to_have_count(8)
                 expect(page.locator('#view-settings #overlay-settings')).to_have_count(0)
                 expect(page.locator('#view-overlays #overlay-settings')).to_have_count(1)
                 expect(page.locator('#view-settings #font-details')).to_have_count(1)

@@ -46,11 +46,12 @@ After a session, the operator imports a recording, corrects course/timing detail
 
 ## Information architecture
 
-The dashboard has seven tabs. Desktop tabs form a left navigation column; only the selected panel is visible.
+The dashboard has eight tabs for Mogi and seven for Worldwides. Desktop tabs form a left navigation column; only the selected panel is visible.
 
 | Tab | Contents |
 | --- | --- |
-| Standings | Team/player tables, assignments, colors, room progress, roster edits, and the live text-file path |
+| Standings | Team/player tables, assignments, colors, room progress, roster edits, You selection, and the live text-file path |
+| Statistics (Mogi only) | Confirmed finishes by player and course for the loaded folder, with personal averages when marked |
 | Capture & review | Input/source controls, capture status, session creation, pending race, and screenshot identity reviews |
 | Videos | Local-path/browser imports, progress/cancellation, and uploaded-copy cleanup |
 | Race history | Session folders, load/rename/delete, race creation/correction, evidence, penalties, Lounge links, and PNG actions |
@@ -74,6 +75,14 @@ Settings keeps themes and course pictures first; Overlays owns source, display, 
 - In an untouched session, the first explicit captured-roster confirmation creates editable teams from reviewed names' first Unicode characters, including symbols, numbers and Japanese characters, ignoring case. Existing or previously deleted roster records and earlier scored races disable this bootstrap. Later reviews preserve assignments.
 - Creating a session starts an empty roster/history. Loading changes the displayed session and OBS output. Other sessions remain available. Deleting the selected session creates a fresh replacement; deleting another session does not load it.
 - Drafts belong to the session in which the operator began them. A session change in another tab must not silently redirect a submission. Reject a stale session-bound write and explain how to refresh.
+
+### Mogi session statistics and You
+
+Each Mogi Teams or FFA session has a nullable `sessions.you_player_id`. The existing additive schema check leaves older sessions unset without backfilling identities. On Standings, one click sets, switches or clears the marker. `PATCH /api/session/you` requires `expected_session_id` and `player_id` (null to clear), with the usual mode guard. Only an active player from the loaded session is eligible. Archiving that player clears the marker; renaming or reassigning them keeps it. Backups and local transfers remap this reference.
+
+Highlight the marked player and current team in Standings and on all browser sources. In Teams, star the team card and the marked member when members are visible; in player layout single out just the marked player. The live selection overrides but never rewrites saved manual highlights. Clearing it restores the source’s own settings. Opt-in Discord follows the effective main highlight. PNG selection remains independent.
+
+Statistics reads `GET /api/session/stats` only while selected. Read the current revision of each confirmed race in one session-scoped transaction. Count starts, best place, mean finish and top-three finishes by stable player ID, including archived finishers. Group exact course titles with distinct race counts and the mean of all placements (6.5 with twelve finishers). Personal means use only races the marked player entered; missing averages are null, not zero. Penalties do not alter positions. Ignore late responses after switching folders or tabs. Switching to WW from Statistics returns to Standings.
 
 ### Experimental YOLO confirmation
 

@@ -48,14 +48,15 @@ WW_TABLES = {
     'ww_session_players': 'session_id name',
     'ww_results': 'race_id revision position lobby_size vr_before vr_after delta source created_at derive_from_previous',
 }
+MOGI_TABLES = {'sessions': TABLES['sessions'] + ' you_player_id'}
 REFERENCES = {'session_id': 'sessions', 'folder_id': 'history_folders',
               'team_id': 'teams', 'player_id': 'players', 'race_id': 'races',
-              'recording_id': 'recordings'}
+              'recording_id': 'recordings', 'you_player_id': 'players'}
 PNG_NAME = re.compile(r'[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\.png')
 
 
 def tables(mode):
-    return TABLES | (WW_TABLES if mode == 'ww' else {})
+    return TABLES | (WW_TABLES if mode == 'ww' else MOGI_TABLES)
 
 
 def mode_dir(root, mode):
@@ -128,6 +129,9 @@ def collect(store, selected=None, mode='mogi', schema='main', *, archive_limits=
                                 for c in columns.split()]
             if table == 'recordings' and 'fps' not in recording_columns:
                 selected_columns[selected_columns.index('fps')] = 'NULL AS fps'
+            if table == 'sessions' and mode != 'ww' and 'you_player_id' not in {
+                    r[1] for r in store._db.execute(f'PRAGMA {schema}.table_info(sessions)')}:
+                selected_columns[selected_columns.index('you_player_id')] = 'NULL AS you_player_id'
             condition = conditions.get(table, f'race_id IN ({race_query})')
             cursor = store._db.execute(
                 f'SELECT {",".join(selected_columns)} FROM {schema}.{table} WHERE {condition} ORDER BY rowid', values)
@@ -153,8 +157,10 @@ def collect(store, selected=None, mode='mogi', schema='main', *, archive_limits=
 
 
 def _insert(db, schema, rows):
+    # Insert the shared columns first: sessions and their roster reference one another.
+    insert_columns = TABLES | WW_TABLES
     for table, records in rows.items():
-        columns = tables('ww')[table].split()
+        columns = insert_columns[table].split()
         if table == 'races' and 'auto_confirmed' not in {
                 r[1] for r in db.execute(f'PRAGMA {schema}.table_info(races)')}:
             if any(r.get('auto_confirmed', 0) for r in records):
@@ -163,6 +169,9 @@ def _insert(db, schema, rows):
         db.executemany(f'INSERT INTO {schema}.{table} ({",".join(columns)}) '
                        f'VALUES ({",".join("?" for _ in columns)})',
                        ([r[c] for c in columns] for r in records))
+    markers = [(s['you_player_id'], s['id']) for s in rows['sessions'] if s.get('you_player_id') is not None]
+    if markers:
+        db.executemany(f'UPDATE {schema}.sessions SET you_player_id=? WHERE id=?', markers)
 
 
 def validate(payload, *, archive_limits=True):
@@ -181,6 +190,8 @@ def validate(payload, *, archive_limits=True):
             if not isinstance(rows[table], list) or (archive_limits and len(rows[table]) > 100000):
                 raise ValueError('Invalid or oversized session table')
             for index, row in enumerate(rows[table], start=1):
+                if table == 'sessions' and mode != 'ww' and isinstance(row, dict):
+                    row.setdefault('you_player_id', None)
                 if table == 'recordings' and isinstance(row, dict):
                     row.setdefault('fps', None)  # Not collected in older archives.
                 if table == 'races' and isinstance(row, dict):
@@ -192,7 +203,7 @@ def validate(payload, *, archive_limits=True):
                     integer = key in {'active', 'offset_ms', 'revision', 'position', 'points',
                                       'lobby_size', 'vr_before', 'vr_after', 'delta', 'derive_from_previous', 'auto_confirmed', 'history_order'}
                     optional = key in {'fps', 'team_id', 'recording_id', 'offset_ms', 'color', 'lounge_id',
-                                       'lobby_size', 'vr_before', 'delta'}
+                                       'lobby_size', 'vr_before', 'delta', 'you_player_id'}
                     if value is None and not optional:
                         raise ValueError('Missing required session value')
                     if value is not None and type(value) is not (int if integer else str):
@@ -242,6 +253,10 @@ def _validate_rows(check, mode, rows):
         for session in sessions.values():
             if session['format'] not in ('teams', 'ffa'):
                 raise ValueError('Invalid session format')
+            if session.get('you_player_id') is not None:
+                player = players[session['you_player_id']]
+                if not player['active'] or player['session_id'] != session['id']:
+                    raise ValueError('You must be an active player in this session')
         for row in [*players.values(), *teams.values(), *races.values()]:
             if row['session_id'] not in sessions:
                 raise ValueError('Unowned record')

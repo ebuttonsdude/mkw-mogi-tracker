@@ -98,14 +98,51 @@ class TransfersTests(unittest.TestCase):
 
     def test_older_archive_without_manual_order_uses_saved_insertion_order(self):
         payload = self.payload()
+        session = payload['modes']['mogi']['sessions'][0]
+        del session['you_player_id']
         recording = payload['modes']['mogi']['recordings'][0]
         del recording['fps']
         races = payload['modes']['mogi']['races']
         for race in races:
             del race['history_order']
         transfers.validate(payload)
+        self.assertIsNone(session['you_player_id'])
         self.assertIsNone(recording['fps'])
         self.assertEqual([r['history_order'] for r in races], [1, 2])
+
+    def test_you_marker_follows_remapped_roster_in_each_copy(self):
+        payload = {'format': transfers.FORMAT, 'version': 1, 'modes': {}}
+        for mode in ('mogi', 'ffa'):
+            store = TrackerStore(':memory:', default_format='teams' if mode == 'mogi' else 'ffa')
+            self.addCleanup(store.close)
+            player = store.add_player('選手')
+            store.set_you_player(player['id'], store.active_session()['id'])
+            payload['modes'][mode] = transfers.collect(store, mode=mode)
+        restored, images = transfers.decode_archive(transfers.encode_archive(payload, {}))
+        for _ in range(2):
+            transfers.merge(self.target, restored, images)
+        for mode, original in payload['modes'].items():
+            store = TrackerStore(transfers.mode_dir(self.target, mode) / 'tracker.sqlite3')
+            self.addCleanup(store.close)
+            self.assertIsNone(store.active_session()['you_player_id'])
+            copies = store._rows('SELECT p.id,p.name FROM sessions s JOIN players p '
+                                 'ON p.id=s.you_player_id AND p.session_id=s.id')
+            self.assertEqual([p['name'] for p in copies], ['選手', '選手'])
+            self.assertNotIn(original['players'][0]['id'], [p['id'] for p in copies])
+
+    def test_you_marker_requires_active_player_in_same_session(self):
+        store = TrackerStore(':memory:')
+        self.addCleanup(store.close)
+        other = store.add_player('Same name')
+        store.create_session('Second', store.active_session()['id'])
+        archived = store.add_player('Same name')
+        store.delete_player(archived['id'])
+        rows = transfers.collect(store)
+        payload = {'format': transfers.FORMAT, 'version': 1, 'modes': {'mogi': rows}}
+        for invalid in (other['id'], archived['id'], 'not-found', 1):
+            rows['sessions'][1]['you_player_id'] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                transfers.validate(payload)
 
     def test_schema_relationships_and_scores_rejected(self):
         original = self.payload()

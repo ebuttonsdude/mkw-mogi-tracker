@@ -125,7 +125,8 @@ class TrackerStore:
             "players": [("active", "INTEGER NOT NULL DEFAULT 1")],
             "teams": [("active", "INTEGER NOT NULL DEFAULT 1"), ("color", "TEXT")],
             "sessions": [("folder_id", "TEXT REFERENCES history_folders(id)"),
-                         ("format", "TEXT NOT NULL DEFAULT 'teams'")],
+                         ("format", "TEXT NOT NULL DEFAULT 'teams'"),
+                         ("you_player_id", "TEXT REFERENCES players(id) ON DELETE SET NULL")],
             "races": [("folder_id", "TEXT REFERENCES history_folders(id)"),
                       ("created_at", "TEXT"), ("history_order", "INTEGER"),
                       ("auto_confirmed", "INTEGER NOT NULL DEFAULT 0 CHECK(auto_confirmed IN (0,1))")],
@@ -360,8 +361,18 @@ class TrackerStore:
     def delete_player(self, player_id):
         with self._transaction():
             player = self._active("players", player_id)
+            self._write("UPDATE sessions SET you_player_id=NULL WHERE id=? AND you_player_id=?",
+                        (player["session_id"], player["id"]))
             self._write("UPDATE players SET active=0 WHERE id=?", (player["id"],))
         return self._get("players", player["id"])
+
+    def set_you_player(self, player_id, expected_session_id):
+        with self._transaction():
+            self._expect_session(expected_session_id)
+            if player_id is not None:
+                player_id = self.get_player(player_id)["id"]
+            self._write("UPDATE sessions SET you_player_id=? WHERE id=?", (player_id, expected_session_id))
+        return self._get("sessions", expected_session_id)
 
     def delete_team(self, team_id):
         with self._transaction():
@@ -774,6 +785,31 @@ class TrackerStore:
             entry = self._rows('SELECT * FROM race_evidence WHERE race_id=? AND filename=? AND kind=?', (race_id, filename, kind))[0]
         entry['url'] = '/evidence/' + filename
         return entry
+
+    def session_stats(self):
+        """Read only the loaded session, without hydrating races or history."""
+        with self._transaction(readonly=True):
+            session = self.active_session()
+            # Keep archived finishers in the room. Only the latest confirmed
+            # placements count, regardless of penalties or current team membership.
+            you = session["you_player_id"]
+            players = self._rows("""
+                SELECT p.player_id, players.name, players.active, COUNT(*) AS race_count,
+                       MIN(p.position) AS best_finish, AVG(p.position) AS average_finish,
+                       SUM(p.position <= 3) AS podium_count
+                FROM races r JOIN placements p ON p.race_id=r.id AND p.revision=r.revision
+                JOIN players ON players.id=p.player_id
+                WHERE r.session_id=? AND r.revision>0
+                GROUP BY p.player_id ORDER BY average_finish, players.name, p.player_id""", (session["id"],))
+            courses = self._rows("""
+                SELECT r.course, COUNT(DISTINCT r.id) AS race_count, AVG(p.position) AS average_finish,
+                       AVG(CASE WHEN p.player_id=? THEN p.position END) AS your_average_finish
+                FROM races r JOIN placements p ON p.race_id=r.id AND p.revision=r.revision
+                WHERE r.session_id=? AND r.revision>0
+                GROUP BY r.course ORDER BY race_count DESC, r.course""", (you, session["id"]))
+            return {"session_id": session["id"], "you_player_id": you,
+                    "your_average_finish": next((p["average_finish"] for p in players if p["player_id"] == you), None),
+                    "players": players, "courses": courses}
 
     def snapshot(self, *, session_id=None, include_history=True):
         """Read full dashboard history, or just one session for an output/report."""
