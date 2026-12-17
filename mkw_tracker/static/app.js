@@ -842,11 +842,13 @@ function renderSessionStats(stats) {
     : 'Choose “Set as you” in Standings to see your average finish.';
   $('stats-tables').hidden = !count;
   if (!count) return;
+  const friends = new Set(stats.friends.map(friend => friend.player_id));
   const [players, playerRows] = table(['Player', 'Races', 'Best finish', 'Average finish', 'Podiums']);
   for (const player of stats.players) {
     const row = el('tr');
     const name = cell(row, player.name);
     if (player.player_id === stats.you_player_id) markYou(row, name);
+    if (friends.has(player.player_id)) name.append(el('span', 'Friend', 'friend-badge'));
     if (!player.active) name.append(el('span', 'Archived', 'muted'));
     cell(row, player.race_count);
     cell(row, player.best_finish);
@@ -854,17 +856,56 @@ function renderSessionStats(stats) {
     cell(row, player.podium_count);
     playerRows.append(row);
   }
-  const [courses, courseRows] = table(['Course', 'Races', 'Room average', ...(marked ? ['Your average'] : [])]);
+  const [courses, courseRows] = table(['Course', 'Races', ...(marked ? ['Your average'] : [])]);
   for (const course of stats.courses) {
     const row = el('tr');
     cell(row, courseTitle(course));
     cell(row, course.race_count);
-    cell(row, average(course.average_finish));
     if (marked) cell(row, average(course.your_average_finish), 'your-average');
     courseRows.append(row);
   }
   $('stats-players').replaceChildren(players);
   $('stats-courses').replaceChildren(courses);
+  $('stats-matchups').hidden = !marked;
+  if (marked) renderMatchups(stats.friends);
+}
+let matchupSignature = '';
+function renderMatchups(friends) {
+  const list = $('friend-matchups');
+  // Leave open comparisons and keyboard focus alone on unchanged polls.
+  const signature = JSON.stringify(friends);
+  if (matchupSignature === signature) return;
+  matchupSignature = signature;
+  $('matchup-help').textContent = friends.length
+    ? 'Only races you both finished count. A win means you finished ahead of your friend.'
+    : 'Use “Mark friend” in Standings to compare finishes by course.';
+  const expanded = new Map(Array.from(list.children, node => [node.dataset.player, node.open]));
+  list.replaceChildren(...friends.map((friend, index) => {
+    const details = el('details');
+    details.dataset.player = friend.player_id;
+    details.open = expanded.get(friend.player_id) ?? index === 0;
+    const summary = el('summary', friend.name);
+    summary.append(el('span', `${friend.wins} W · ${friend.losses} L`, 'matchup-record'));
+    details.append(summary);
+    if (!friend.race_count) {
+      details.append(el('p', 'No confirmed races together yet.', 'muted'));
+      return details;
+    }
+    const [matchups, body] = table(['Course', 'Races', 'W–L', 'Your avg.', 'Their avg.']);
+    for (const course of friend.courses) {
+      const row = el('tr');
+      cell(row, course.course);
+      cell(row, course.race_count);
+      cell(row, `${course.wins}–${course.losses}`, 'matchup-record');
+      cell(row, course.your_average_finish.toFixed(2), 'your-average');
+      cell(row, course.friend_average_finish.toFixed(2));
+      body.append(row);
+    }
+    const wrap = el('div', undefined, 'table-wrap');
+    wrap.append(matchups);
+    details.append(wrap);
+    return details;
+  }));
 }
 function markYou(row, name, label = 'You') {
   row.classList.add('is-you');
@@ -966,6 +1007,7 @@ function render() {
     const name = cell(row, player.name, 'player-name');
     const marked = player === you;
     if (marked) markYou(row, name);
+    if (player.is_friend) name.append(el('span', 'Friend', 'friend-badge'));
     if (!ffa) {
       const select = el('select'); select.setAttribute('aria-label', `Team for ${player.name}`);
       options(select, state.teams, 'Unassigned', player.team_id);
@@ -993,6 +1035,19 @@ function render() {
     });
     toggle.setAttribute('aria-label', marked ? `Clear You for ${player.name}` : `Set as you: ${player.name}`);
     controls.append(toggle);
+    if (!marked) {
+      const label = player.is_friend ? 'Unmark friend' : 'Mark friend';
+      const friend = button(label, async () => {
+        await api('/api/session/friend', 'PATCH', {
+          player_id: player.id, is_friend: !player.is_friend, expected_session_id: player.session_id,
+          expected_tracker_mode: ffa ? 'ffa' : 'mogi'
+        });
+        await refresh(false, true);
+        message(player.is_friend ? `Removed ${player.name} from comparisons.` : `Marked ${player.name} as a friend for this session.`);
+      });
+      friend.setAttribute('aria-label', `${label}: ${player.name}`);
+      controls.append(friend);
+    }
     controls.append(button('Rename', async () => {
       const name = window.prompt('Player name', player.name);
       if (name === null) return;
@@ -1014,7 +1069,7 @@ function render() {
   }
 }
 async function refresh(background = false, afterCurrent = false) {
-  // Reorders and You changes require a snapshot started after their write. Other callers
+  // Reorders and player markers require a snapshot started after their write. Other callers
   // still coalesce overlapping polls/refreshes without waiting.
   while (refreshing) {
     if (!afterCurrent) return;

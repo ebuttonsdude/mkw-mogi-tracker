@@ -22,7 +22,11 @@
 <div id="stats-tables" hidden>
 <div><h3>Players</h3><div class="table-wrap" id="stats-players"></div></div>
 <div><h3>Courses</h3><div class="table-wrap" id="stats-courses"></div>
-<p class="muted">Each race has one finisher in every place from 1 to 12, so the room average is always 6.5.</p></div>
+<section id="stats-matchups" hidden>
+<h3>Head-to-head</h3>
+<p id="matchup-help" class="muted"></p>
+<div id="friend-matchups"></div>
+</section></div>
 </div>
 </section>
 <section class="panel ww-only" id="ww-section"><h2>Worldwides session</h2><p class="muted">Tracks the highlighted local player. Clear results update automatically; unknown values stay unknown.</p><form id="ww-player" class="inline"><label>Player display name<input name="name" maxlength="120" required></label><button>Save player name</button></form><div id="ww-metrics" class="ww-metrics"></div><div id="ww-graph"></div><p id="ww-summary" class="muted"></p><h3>Course statistics</h3><label>Statistics scope<select id="ww-stats-scope"><option value="session">Current session</option><option value="all">All WW sessions</option></select></label><p class="muted">Ranked by mean finishing position, best first. Unknown VR changes do not count as zero.</p><div id="ww-courses" class="table-wrap"></div></section>

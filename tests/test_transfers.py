@@ -100,6 +100,9 @@ class TransfersTests(unittest.TestCase):
         payload = self.payload()
         session = payload['modes']['mogi']['sessions'][0]
         del session['you_player_id']
+        players = payload['modes']['mogi']['players']
+        for player in players:
+            del player['is_friend']
         recording = payload['modes']['mogi']['recordings'][0]
         del recording['fps']
         races = payload['modes']['mogi']['races']
@@ -107,16 +110,19 @@ class TransfersTests(unittest.TestCase):
             del race['history_order']
         transfers.validate(payload)
         self.assertIsNone(session['you_player_id'])
+        self.assertTrue(all(player['is_friend'] == 0 for player in players))
         self.assertIsNone(recording['fps'])
         self.assertEqual([r['history_order'] for r in races], [1, 2])
 
-    def test_you_marker_follows_remapped_roster_in_each_copy(self):
+    def test_you_and_friend_markers_follow_remapped_roster_in_each_copy(self):
         payload = {'format': transfers.FORMAT, 'version': 1, 'modes': {}}
         for mode in ('mogi', 'ffa'):
             store = TrackerStore(':memory:', default_format='teams' if mode == 'mogi' else 'ffa')
             self.addCleanup(store.close)
             player = store.add_player('選手')
             store.set_you_player(player['id'], store.active_session()['id'])
+            for name in ('友達', 'Friend'):
+                store.set_friend(store.add_player(name)['id'], True, store.active_session()['id'])
             payload['modes'][mode] = transfers.collect(store, mode=mode)
         restored, images = transfers.decode_archive(transfers.encode_archive(payload, {}))
         for _ in range(2):
@@ -129,6 +135,33 @@ class TransfersTests(unittest.TestCase):
                                  'ON p.id=s.you_player_id AND p.session_id=s.id')
             self.assertEqual([p['name'] for p in copies], ['選手', '選手'])
             self.assertNotIn(original['players'][0]['id'], [p['id'] for p in copies])
+            friends = store._rows('SELECT name FROM players WHERE is_friend=1 ORDER BY name')
+            self.assertEqual([p['name'] for p in friends], ['Friend', 'Friend', '友達', '友達'])
+
+    def test_old_database_exports_unmarked_players_without_upgrading(self):
+        store = TrackerStore(':memory:')
+        self.addCleanup(store.close)
+        store.add_player('Friend')
+        store._db.execute('ALTER TABLE players DROP COLUMN is_friend')
+        store._db.execute('PRAGMA query_only=ON')
+        self.assertEqual(transfers.collect(store)['players'][0]['is_friend'], 0)
+
+    def test_friend_marker_requires_binary_flag_on_active_player_other_than_you(self):
+        original = self.payload()
+        for value in (None, True, '1', 2, -1):
+            invalid = deepcopy(original)
+            invalid['modes']['mogi']['players'][0]['is_friend'] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                transfers.validate(invalid)
+        rows = original['modes']['mogi']
+        player = rows['players'][0]
+        player.update(is_friend=1, active=0)
+        with self.assertRaises(ValueError):
+            transfers.validate(original)
+        player['active'] = 1
+        rows['sessions'][0]['you_player_id'] = player['id']
+        with self.assertRaises(ValueError):
+            transfers.validate(original)
 
     def test_you_marker_requires_active_player_in_same_session(self):
         store = TrackerStore(':memory:')

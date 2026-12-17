@@ -16,7 +16,7 @@ Your sessions are saved on your computer in **`mkw-mogi-tracker/.local/tracker`*
 
 The archive includes the selected sessions’ roster, results, corrections, penalties, recording references, chapter offsets and saved race evidence. It excludes OBS passwords, external model API keys, private connections, API tokens, display settings, themes, course pictures, fonts, model files, video files and unfinished capture queues. It never copies the whole data folder.
 
-**A credential-free backup is not anonymous.** Player names, the Mogi **You** marker, session text and screenshot evidence remain in the archive. Clear **You** in Standings before exporting if you don’t want to identify your player. Archives are not encrypted.
+**A credential-free backup is not anonymous.** Player names, Mogi **You** and **Friend** markers, session text and screenshot evidence remain in the archive. Clear any markers you don’t want to share in Standings before exporting. Archives are not encrypted.
 
 ## Restore sessions
 
@@ -34,7 +34,7 @@ The ZIP contains **`manifest.json`** with format `mkw-session-backup`, version *
 
 Referenced PNGs live at `evidence/<mode>/<UUID>.png`. Nothing else is allowed. Import validates the table schema, relationships, twelve-player scored results, WW values and PNG files; it rejects unsupported versions, unexpected files, symbolic links and unsafe paths.
 
-Older version-1 archives without automatic-confirmation provenance are read as ordinary confirmed results. A missing recording frame rate is shown as unknown. If a Mogi session has no `you_player_id`, **You** starts unset. To restore a new archive, use a tracker version that supports its fields.
+Older version-1 archives without automatic-confirmation provenance are read as ordinary confirmed results. A missing recording frame rate is shown as unknown. Missing Mogi `you_player_id` and `is_friend` fields leave the corresponding markers unset. To restore a new archive, use a tracker version that supports its fields.
 
 Limits: **1,000 sessions** per export, **128 MiB** compressed and expanded archive, **16 MiB** manifest, **16 MiB** per still PNG, and **4,096** archive members. ZIP uploads have a two-minute deadline. If an export is too large, choose fewer sessions. Back up original recordings separately.
 

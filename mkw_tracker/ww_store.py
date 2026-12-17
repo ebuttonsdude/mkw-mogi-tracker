@@ -239,7 +239,7 @@ class WWStore(TrackerStore):
         raise ValueError("Player rosters, teams, placement points and penalties are unavailable in WW mode")
 
     add_player = create_team = update_player = delete_player = _mogi_only
-    set_you_player = session_stats = _mogi_only
+    set_you_player = set_friend = session_stats = _mogi_only
     delete_team = rename_team = update_team = _mogi_only
     review_result = submit_result = correct_result = _save_result = _mogi_only
     add_penalty = remove_penalty = _mogi_only

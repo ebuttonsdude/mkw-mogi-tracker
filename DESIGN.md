@@ -51,7 +51,7 @@ The dashboard has eight tabs for Mogi and seven for Worldwides. Desktop tabs for
 | Tab | Contents |
 | --- | --- |
 | Standings | Team/player tables, assignments, colors, room progress, roster edits, You selection, and the live text-file path |
-| Statistics (Mogi only) | Confirmed finishes by player and course for the loaded folder, with personal averages when marked |
+| Statistics (Mogi only) | Confirmed finishes, personal course averages and optional head-to-head records for the loaded folder |
 | Capture & review | Input/source controls, capture status, session creation, pending race, and screenshot identity reviews |
 | Videos | Local-path/browser imports, progress/cancellation, and uploaded-copy cleanup |
 | Race history | Session folders, load/rename/delete, race creation/correction, evidence, penalties, Lounge links, and PNG actions |
@@ -82,7 +82,9 @@ Each Mogi Teams or FFA session has a nullable `sessions.you_player_id`. The exis
 
 Highlight the marked player and current team in Standings and on all browser sources. In Teams, star the team card and the marked member when members are visible; in player layout single out just the marked player. The live selection overrides but never rewrites saved manual highlights. Clearing it restores the source’s own settings. Opt-in Discord follows the effective main highlight. PNG selection remains independent.
 
-Statistics reads `GET /api/session/stats` only while selected. Read the current revision of each confirmed race in one session-scoped transaction. Count starts, best place, mean finish and top-three finishes by stable player ID, including archived finishers. Group exact course titles with distinct race counts and the mean of all placements (6.5 with twelve finishers). Personal means use only races the marked player entered; missing averages are null, not zero. Penalties do not alter positions. Ignore late responses after switching folders or tabs. Switching to WW from Statistics returns to Standings.
+Statistics reads `GET /api/session/stats` only while selected. Read the current revision of each confirmed race in one session-scoped transaction. Count starts, best place, mean finish and top-three finishes by stable player ID, including archived finishers. Group exact course titles with all confirmed race counts but only the operator’s mean position. Personal means use only races the marked player entered; missing averages are null, not zero. Penalties do not alter positions. Ignore late responses after switching folders or tabs. Switching to WW from Statistics returns to Standings.
+
+Standings can mark any number of other active players as friends. `PATCH /api/session/friend` takes `expected_session_id`, `player_id` and a boolean `is_friend` under the same mode guard. The flag belongs to the session roster row, defaults off, survives renames and transfers, and clears on archiving or becoming You. Do not infer friendships from names or show them in OBS. With You selected, Head-to-head shows each friend’s win/loss record from the operator’s perspective. Compare both players’ raw positions in the same current revision; a lower position wins. Per-course counts, records and both means use only shared starts. A player missing a race is not charged a loss.
 
 ### Experimental YOLO confirmation
 

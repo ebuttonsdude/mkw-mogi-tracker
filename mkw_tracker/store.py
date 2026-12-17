@@ -122,7 +122,8 @@ class TrackerStore:
         additions = {
             "history_folders": [("lounge_id", "TEXT")],
             "recordings": [("fps", "TEXT")],
-            "players": [("active", "INTEGER NOT NULL DEFAULT 1")],
+            "players": [("active", "INTEGER NOT NULL DEFAULT 1"),
+                        ("is_friend", "INTEGER NOT NULL DEFAULT 0 CHECK(is_friend IN (0,1))")],
             "teams": [("active", "INTEGER NOT NULL DEFAULT 1"), ("color", "TEXT")],
             "sessions": [("folder_id", "TEXT REFERENCES history_folders(id)"),
                          ("format", "TEXT NOT NULL DEFAULT 'teams'"),
@@ -363,7 +364,7 @@ class TrackerStore:
             player = self._active("players", player_id)
             self._write("UPDATE sessions SET you_player_id=NULL WHERE id=? AND you_player_id=?",
                         (player["session_id"], player["id"]))
-            self._write("UPDATE players SET active=0 WHERE id=?", (player["id"],))
+            self._write("UPDATE players SET active=0, is_friend=0 WHERE id=?", (player["id"],))
         return self._get("players", player["id"])
 
     def set_you_player(self, player_id, expected_session_id):
@@ -371,8 +372,20 @@ class TrackerStore:
             self._expect_session(expected_session_id)
             if player_id is not None:
                 player_id = self.get_player(player_id)["id"]
+                self._write("UPDATE players SET is_friend=0 WHERE id=? AND is_friend=1", (player_id,))
             self._write("UPDATE sessions SET you_player_id=? WHERE id=?", (player_id, expected_session_id))
         return self._get("sessions", expected_session_id)
+
+    def set_friend(self, player_id, is_friend, expected_session_id):
+        if type(is_friend) is not bool:
+            raise ValueError("is_friend must be true or false")
+        with self._transaction():
+            self._expect_session(expected_session_id)
+            player_id = self.get_player(player_id)["id"]
+            if is_friend and player_id == self.active_session()["you_player_id"]:
+                raise ValueError("Choose a different player to compare with you")
+            self._write("UPDATE players SET is_friend=? WHERE id=?", (is_friend, player_id))
+        return self._get("players", player_id)
 
     def delete_team(self, team_id):
         with self._transaction():
@@ -802,14 +815,41 @@ class TrackerStore:
                 WHERE r.session_id=? AND r.revision>0
                 GROUP BY p.player_id ORDER BY average_finish, players.name, p.player_id""", (session["id"],))
             courses = self._rows("""
-                SELECT r.course, COUNT(DISTINCT r.id) AS race_count, AVG(p.position) AS average_finish,
-                       AVG(CASE WHEN p.player_id=? THEN p.position END) AS your_average_finish
-                FROM races r JOIN placements p ON p.race_id=r.id AND p.revision=r.revision
+                SELECT r.course, COUNT(*) AS race_count, AVG(p.position) AS your_average_finish
+                FROM races r LEFT JOIN placements p ON p.race_id=r.id AND p.revision=r.revision AND p.player_id=?
                 WHERE r.session_id=? AND r.revision>0
                 GROUP BY r.course ORDER BY race_count DESC, r.course""", (you, session["id"]))
             return {"session_id": session["id"], "you_player_id": you,
                     "your_average_finish": next((p["average_finish"] for p in players if p["player_id"] == you), None),
-                    "players": players, "courses": courses}
+                    "players": players, "courses": courses, "friends": self._matchups(session["id"], you)}
+
+    def _matchups(self, session_id, you):
+        friends = self._rows("""SELECT id AS player_id, name FROM players
+            WHERE session_id=? AND active=1 AND is_friend=1 ORDER BY name, rowid""", (session_id,))
+        by_id = {friend["player_id"]: friend for friend in friends}
+        for friend in friends:
+            friend.update(race_count=0, wins=0, losses=0, courses=[])
+        if not friends or you is None:
+            return friends
+
+        # Join both finishers to the same current revision. A substitute's
+        # absence is neither a win nor a loss for the other player.
+        rows = self._rows("""
+            SELECT p.player_id, r.course, COUNT(*) AS race_count,
+                   SUM(me.position < p.position) AS wins, SUM(me.position > p.position) AS losses,
+                   AVG(me.position) AS your_average_finish, AVG(p.position) AS friend_average_finish
+            FROM races r
+            JOIN placements me ON me.race_id=r.id AND me.revision=r.revision AND me.player_id=?
+            JOIN placements p ON p.race_id=r.id AND p.revision=r.revision
+            JOIN players f ON f.id=p.player_id AND f.session_id=r.session_id
+            WHERE r.session_id=? AND r.revision>0 AND f.active=1 AND f.is_friend=1
+            GROUP BY p.player_id, r.course ORDER BY race_count DESC, r.course""", (you, session_id))
+        for row in rows:
+            friend = by_id[row.pop("player_id")]
+            friend["courses"].append(row)
+            for key in ("race_count", "wins", "losses"):
+                friend[key] += row[key]
+        return friends
 
     def snapshot(self, *, session_id=None, include_history=True):
         """Read full dashboard history, or just one session for an output/report."""

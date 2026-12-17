@@ -4,7 +4,13 @@
 /* Let the mobile standings shrink around their independently scrollable tables. */
 .standings > .panel{min-width:0}
 tr.is-you { background: color-mix(in srgb, var(--teal) 15%, var(--panel)); outline: 2px solid var(--teal); outline-offset: -2px; }
-.you-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 12px; background: var(--teal); color: var(--accent-text); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.you-badge, .friend-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 12px; background: var(--teal); color: var(--accent-text); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.friend-badge { background: var(--input); color: var(--amber); }
+#stats-matchups { margin-top: 24px; }
+#friend-matchups details { border-top: 1px solid var(--line); }
+#friend-matchups summary { padding: 12px 0; font-weight: 700; cursor: pointer; overflow-wrap: anywhere; }
+.matchup-record { white-space: nowrap; font-variant-numeric: tabular-nums; }
+summary .matchup-record { float: right; color: var(--amber); margin-left: 8px; }
 #overlay-you, #stats-title, #session-stats td:first-child { overflow-wrap: anywhere; }
 #session-stats td:first-child { min-width: 6rem; }
 #stats-courses .course-title { min-width: 0; flex-wrap: wrap; }

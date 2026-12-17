@@ -1193,6 +1193,10 @@ def make_server(app, port=8765, host="127.0.0.1"):
                     if set(data) != {"player_id", "expected_session_id"}:
                         raise ValueError("Provide expected_session_id and player_id (null to clear).")
                     return store.set_you_player(data["player_id"], data["expected_session_id"])
+                if self.command == "PATCH" and path == "/api/session/friend":
+                    if set(data) != {"player_id", "is_friend", "expected_session_id"}:
+                        raise ValueError("Provide expected_session_id, player_id and is_friend.")
+                    return store.set_friend(data["player_id"], data["is_friend"], data["expected_session_id"])
                 if self.command == "POST" and re.fullmatch(r"/api/folders/[^/]+/race-order", path):
                     if set(data) != {'race_ids', 'expected_ids'}:
                         raise ValueError('Expected the previous and new race order')

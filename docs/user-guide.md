@@ -104,7 +104,13 @@ Click **Set as you** on your player row in **Standings**. Your row and your curr
 
 Each folder remembers its own choice. To add yourself to an older session, open **Race history**, load its folder, then mark your row in **Standings**. You don't need to re-enter any results.
 
-Open **Statistics** to see each finisher’s best place, average finish and podium count (first through third). The course table counts confirmed races and averages every finish on that course. With all twelve positions filled, the room average is always 6.5. Mark yourself to compare your own average by course and across the session. A dash means you have no confirmed finish there. Corrections replace the previous result; penalties change points, not places.
+Open **Statistics** to see each finisher’s best place, average finish and podium count (first through third). The course table counts all confirmed races on each course. Mark yourself to see your average finish there and across the session. A dash means you have no confirmed finish there. Corrections replace the previous result; penalties change points, not places.
+
+### Compare with friends
+
+In **Standings**, click **Mark friend** beside each player you want to compare with. You can mark several people, or none. **Unmark friend** removes a comparison without changing any scores. Friend markers are saved in that folder only and don’t appear on the OBS overlay.
+
+With your own row marked, open **Statistics → Head-to-head**. Each friend’s record shows how often you finished ahead (**W**) or behind (**L**). Expand their name for shared race counts, wins and losses, and both average finishing positions by course. Only confirmed races you both entered count, so a substitute can change the number of races in a matchup compared with the main course table.
 
 ## Enter a race manually
 
