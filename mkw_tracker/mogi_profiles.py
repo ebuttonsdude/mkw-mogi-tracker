@@ -1,4 +1,4 @@
-"""Local Mogi profile names and explicit per-roster links. Caller holds app.lock."""
+"""Cross-session Mogi profiles and course corrections. Caller holds app.lock."""
 from contextlib import closing, contextmanager
 import hashlib
 import json
@@ -132,3 +132,54 @@ def save_profile(app, data):
                     store._write(f'UPDATE {schema}.players SET is_friend=1, friend_profile_id=? WHERE id=?',
                                  (profile, player))
         return {'profile_id': profile, **_catalog(store, schemas)}
+
+
+def _course_matches(store, schemas, source=None):
+    """Use the same exact titles and race identities for preview and save."""
+    matches = {}
+    where, args = ('', ()) if source is None else (' WHERE course=?', (source,))
+    for mode, schema in schemas.items():
+        sql = f'SELECT course, id, session_id, revision FROM {schema}.races{where}'
+        for row in store._rows(sql, args):
+            matches.setdefault(row['course'], []).append(
+                (mode, row['id'], row['session_id'], row['revision']))
+    return matches
+
+
+def _course_fingerprint(title, races):
+    # A correction or same-count replacement also invalidates the preview.
+    payload = json.dumps([title, sorted(races)], ensure_ascii=False)
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def course_catalog(app):
+    """Counts include pending races in each mode as well as a pending subtotal."""
+    with _history(app) as (store, schemas):
+        courses = []
+        for title, races in sorted(_course_matches(store, schemas).items()):
+            teams = sum(mode == 'mogi' for mode, *_ in races)
+            courses.append({'course': title, 'teams': teams, 'ffa': len(races) - teams,
+                            'pending': sum(revision == 0 for *_, revision in races),
+                            'revision': _course_fingerprint(title, races)})
+        return {'courses': courses}
+
+
+def rename_course(app, data):
+    """Replace a raw title across Teams and FFA, never a normalized statistics key."""
+    if not isinstance(data, dict) or set(data) != {'source', 'target', 'revision'}:
+        raise ValueError('Provide source, target and revision')
+    source = data['source']
+    if not isinstance(source, str):
+        raise ValueError('Source must be an exact course title')
+    target = _text(data['target'], 'Course name')
+    with _history(app, write=True) as (store, schemas):
+        matches = _course_matches(store, schemas, source).get(source)
+        if not matches:
+            raise ValueError('Unknown course')
+        if data['revision'] != _course_fingerprint(source, matches):
+            raise ValueError('Course list changed. Reload the list and review your selection.')
+        if target == source:
+            raise ValueError('Choose a different course name')
+        for schema in schemas.values():
+            store._write(f'UPDATE {schema}.races SET course=? WHERE course=?', (target, source))
+        return {'source': source, 'target': target, 'renamed': len(matches)}

@@ -110,11 +110,24 @@ Check how many sessions have **You** marked. The course table counts all confirm
 
 **Courses** starts with the most frequently raced courses. Select a column heading to sort, then select it again to reverse the order. **Your average** puts the lowest (best) average first. Courses with no personal finish stay at the bottom in either direction. In **Compare course averages**, select a player’s name to sort by their average or **Starts** for their race count.
 
+For a ranking that accounts for how often you’ve played, turn off **Compare course averages** and select **Best overall**. Lower is better. Courses with fewer than five of your confirmed starts show a dash and stay at the bottom. The ranking gives your personal average across the selected scope the weight of ten extra starts on each course.
+
+For example, if your overall average is 6th, averaging 2nd over five starts scores **4.67**. Averaging 3rd over twenty starts scores **4.00** and ranks higher. **Your average** still shows the actual results.
+
 Select a course name in the table or use the dropdown under **Your course form**. The chart shows your confirmed finishes from oldest to newest, with first place at the top. Sessions run in start-time order; within each session, the chart follows your saved race order. **Last 10** zooms in on your ten most recent starts on that course. Missing a race doesn’t add a result.
 
 The colored line shows the average of five consecutive starts. After ten starts, compare the last five with the first five. As you play more, you’ll also see the change from the previous five. For example, going from an average of 7.40 to 5.20 is **2.20 places better**. The summary uses the selected statistics scope even when the chart is zoomed in.
 
 Extra spaces and cosmetic spelling differences in known course names are grouped in Statistics only. **Salty Salty Speedway** and **Salty Salty Speedway 2** are different courses. The names saved in Race history don’t change.
+
+### Correct a course name across all Mogis
+
+1. Select **Rename a course** in **Statistics** or **Settings → Migration**.
+2. Choose the exact saved name, such as `Unknown course: DK Pass`. Capitalization and spaces matter. Choosing `Unknown course` does not match longer names that start with those words.
+3. Pick a suggestion or type the replacement, then check the preview. The Teams and FFA counts include pending races. This covers **all Mogi sessions**, even when Statistics shows only one session. If any matching race should keep its name, cancel and edit individual races in **Race history** instead.
+4. Select **Rename** with the displayed race count. If the matches have changed, reopen the dialog to review them again.
+
+This changes saved history, not future captures, scores or Worldwides. Renaming to an existing title combines the names. A reverse rename would affect the original races under that title too.
 
 ### Mark many sessions at once
 

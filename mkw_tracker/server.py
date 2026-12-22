@@ -788,6 +788,10 @@ def make_server(app, port=8765, host="127.0.0.1"):
                     with app.lock:
                         snapshot = app.snapshot()
                     self._send(200, snapshot)
+                elif path == "/api/mogi/courses":
+                    with app.lock:
+                        catalog = mogi_profiles.course_catalog(app)
+                    self._send(200, {**catalog, "suggestions": list(COURSES)})
                 elif path == "/api/mogi/profiles":
                     with app.lock:
                         profiles = mogi_profiles.catalog(app)
@@ -1200,6 +1204,8 @@ def make_server(app, port=8765, host="127.0.0.1"):
                     return app.obs_connection.forget_password()
                 if self.command == "POST" and path == "/api/sessions":
                     return store.create_session(data.get("name"), data.get("expected_session_id"))
+                if self.command == "PATCH" and path == "/api/mogi/courses":
+                    return mogi_profiles.rename_course(app, data)
                 if self.command == "PATCH" and path == "/api/mogi/profiles":
                     return mogi_profiles.save_profile(app, data)
                 if self.command == "PATCH" and path == "/api/session/you":

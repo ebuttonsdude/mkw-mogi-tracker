@@ -1132,7 +1132,7 @@ async function refresh(background = false, afterCurrent = false) {
   } finally { refreshing = null; finish(); }
 }
 function canAutoRefresh() {
-  return !dragRaceRow && $('auto-refresh').checked && !$('folder-png-preview').open;
+  return !dragRaceRow && $('auto-refresh').checked && !$('folder-png-preview').open && !$('course-rename').open;
 }
 function canRedraw() {
   return !document.querySelector('.race-order :focus') && !backupBusy && !$('external-settings').dataset.testing && !themeMutationBusy && themeImageReads === 0 &&
@@ -1854,6 +1854,7 @@ $('camera-settings').addEventListener('submit', (event) => {
   }).finally(() => renderCameras(state?.cameras));
 });
 setupTabs();
+MogiCourses.setupRename();
 run($('refresh'), refresh);
 
 

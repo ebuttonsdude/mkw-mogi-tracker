@@ -7,6 +7,14 @@ tr.is-you { background: color-mix(in srgb, var(--teal) 15%, var(--panel)); outli
 .you-badge, .friend-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 12px; background: var(--teal); color: var(--accent-text); font-size: .8rem; font-weight: 700; white-space: nowrap; }
 .friend-badge { background: var(--input); color: var(--amber); }
 #stats-matchups { grid-column: 1 / -1; min-width: 0; }
+#best-overall-help { margin: 8px 0; color: var(--muted); font-size: .9rem; }
+#best-overall-help summary { cursor: pointer; }
+#course-rename { overflow-wrap: anywhere; }
+#course-rename h2 { margin-top: 0; }
+#course-rename label { margin: 16px 0; }
+#rename-preview:not(:empty) { padding: 12px; background: var(--input); border-radius: 8px; white-space: pre-wrap; }
+#rename-preview strong { display: block; margin-bottom: 4px; color: var(--teal); }
+#rename-status { color: var(--red); }
 #stats-courses { max-height: max(34rem, 70vh); }
 #stats-courses th { position: sticky; top: 0; z-index: 1; background: var(--panel); padding-block: 4px; }
 #stats-courses button { display: block; width: 100%; color: inherit; text-align: inherit; background: transparent; border: 0; padding: 4px 0; font-size: inherit; overflow-wrap: anywhere; }
@@ -80,10 +88,10 @@ header{position:relative;border-bottom:1px solid var(--line);margin-bottom:16px;
 #camera-settings { display: grid; gap: .7rem; }
 #camera-settings select { max-width: 100%; }
 #camera-obs-fields[hidden] { display: none; }
-#folder-png-preview,#yolo-warning{width:min(1100px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);box-shadow:0 12px 48px #0008}
-#folder-png-preview::backdrop,#yolo-warning::backdrop{background:#000b}.png-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.png-preview-heading h2{margin:0;overflow-wrap:anywhere}#folder-png-close{flex-shrink:0}#folder-png-image{display:block;width:100%;height:auto;margin-top:20px;border-radius:6px}#folder-png-status{overflow-wrap:anywhere}
-#yolo-warning{width:min(600px,calc(100vw - 32px))}
-@media(max-width:600px){#folder-png-preview,#yolo-warning{padding:16px}.png-preview-heading{align-items:flex-start;flex-direction:column}}
+#folder-png-preview,#yolo-warning,#course-rename{width:min(1100px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);box-shadow:0 12px 48px #0008}
+#folder-png-preview::backdrop,#yolo-warning::backdrop,#course-rename::backdrop{background:#000b}.png-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.png-preview-heading h2{margin:0;overflow-wrap:anywhere}#folder-png-close{flex-shrink:0}#folder-png-image{display:block;width:100%;height:auto;margin-top:20px;border-radius:6px}#folder-png-status{overflow-wrap:anywhere}
+#yolo-warning,#course-rename{width:min(600px,calc(100vw - 32px))}
+@media(max-width:600px){#folder-png-preview,#yolo-warning,#course-rename{padding:16px}.png-preview-heading{align-items:flex-start;flex-direction:column}}
 
 /* WW reuses capture and session controls but has no Mogi roster or scoring UI. */
 body:not([data-tracker-mode="ww"]) .ww-only,

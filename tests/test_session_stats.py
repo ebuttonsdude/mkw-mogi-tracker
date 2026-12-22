@@ -339,6 +339,32 @@ class SessionStatsAPITests(unittest.TestCase):
             self.assertEqual(stats['friends'][0]['courses'][0]['race_count'], 58)
         self.assertEqual(store.get_race('variant')['course'], variant)
 
+    def test_course_rename_uses_exact_saved_names_and_rejects_stale_or_wrong_mode(self):
+        store = self.app.store
+        folder = store.active_session()['id']
+        names = ['Unknown course: DK Pass', 'Unknown course: DK  Pass', 'Unknown course: DK Pass 2']
+        for i, name in enumerate(names):
+            store.create_race(str(i), name)
+        path = 'mogi/courses'
+        catalog = self.request(path)
+        self.assertEqual({r['course'] for r in catalog['courses']}, set(names))
+        self.assertIn('DK Pass', catalog['suggestions'])
+        row = next(c for c in catalog['courses'] if c['course'] == names[0])
+        body = {'source': row['course'], 'target': 'DK Pass', 'revision': row['revision']}
+        self.request(path, body | {'expected_tracker_mode': 'ffa'}, 400)
+        self.request(path, body | {'source': names[1]}, 400)
+        self.request(path, body | {'target': ''}, 400)
+        store.create_race('new', names[0])
+        self.request(path, body, 400)
+        self.assertEqual(store.get_race('0')['course'], names[0])
+        latest = next(c for c in self.request(path)['courses'] if c['course'] == names[0])
+        result = self.request(path, body | {'revision': latest['revision']})
+        self.assertEqual(result['renamed'], 2)
+        self.assertEqual([store.get_race(str(i))['course'] for i in range(3)], ['DK Pass', *names[1:]])
+        self.app.switch_tracker_mode('ww', folder)
+        self.request(path, status=400)
+        self.request(path, body | {'expected_tracker_mode': 'ww'}, 400)
+
     def test_read_only_stats_and_guarded_marker(self):
         store = self.app.store
         store.create_race('r', 'Crown City')

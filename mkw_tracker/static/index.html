@@ -20,7 +20,8 @@
 <div class="inline"><label>Statistics scope<select id="mogi-stats-scope">
 <option value="all">Combined · Teams + FFA</option><option value="teams">Teams only</option><option value="ffa">FFA only</option>
 <option value="session">Loaded session</option></select></label>
-<button type="button" class="secondary" id="manage-profiles">Mark players across sessions</button></div>
+<button type="button" class="secondary" id="manage-profiles">Mark players across sessions</button>
+<button type="button" class="secondary" id="stats-rename">Rename a course</button></div>
 <p id="stats-summary" class="muted" role="status">Loading statistics…</p>
 <p id="stats-you"></p>
 <div id="stats-tables" hidden>
@@ -36,6 +37,8 @@
 <div><h3>Courses</h3>
 <label class="checkbox-label" id="compare-control" hidden><input type="checkbox" id="compare-courses" aria-controls="stats-courses">Compare course averages</label>
 <p class="muted" id="compare-help" hidden>Each average uses that player’s own starts. Select a name to sort by average, or Starts to sort by count.</p>
+<details id="best-overall-help" hidden><summary>How Best overall works</summary>
+<p>Lower is better. After 5 starts, your course average is blended with 10 starts at your overall average in this scope. The more you race here, the more your actual results count. A dash means fewer than 5 starts.</p></details>
 <div class="table-wrap" id="stats-courses"></div></div>
 <section id="stats-matchups" hidden>
 <h3>Head-to-head</h3>
@@ -95,6 +98,9 @@
 <p id="mogi-png-help" class="muted">Applies to Mogi Teams and FFA folder PNG previews and downloads. In the above/below average view, zero is average pace: 82/12 points per race for one player, scaled by team size in Teams. Standings still show net points.</p></details><details id="font-details" class="settings-disclosure"><summary>Overlay &amp; PNG font</summary><p class="muted">Choose a local font for names, labels and scores in both outputs. Missing characters use available Unicode fonts. To add your own TTF or OTF files, copy them into the tracker data folder’s <code>fonts/</code> directory, then reload fonts.</p><form id="font-settings"><label>Font<select id="report-font" name="report_font"><option value="">Default Unicode font</option></select></label><div class="inline"><button>Save font</button><button type="button" id="font-reset" class="secondary">Reset to default</button><button type="button" id="font-reload" class="secondary">Reload fonts</button></div><label>Preview text<input id="font-preview-text" value="Player 日本語 Ω ☆ ♥️ 👩‍💻 · 123 points" maxlength="200"></label><p id="font-preview" aria-label="Font preview"></p><p id="font-status" class="muted" role="status"></p></form></details></section><details class="panel settings-disclosure" id="discord-section"><summary>Discord Rich Presence</summary><p>Share your mode, race statistics and highlighted team/player names with people who can see your Discord activity. Uses the main overlay highlight. Off by default; Discord desktop must be running.</p><form id="discord-settings"><label class="checkbox-label"><input id="discord-enabled" type="checkbox"> Enable Discord Rich Presence</label><details><summary>Advanced: custom application</summary><label>Discord Application ID<input id="discord-application-id" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" autocomplete="off"></label><p class="muted">The tracker includes its own public Application ID. Only change this to use your own Discord application. Never enter a bot token or client secret.</p></details><button>Save Discord settings</button><p id="discord-status" role="status" aria-live="polite"></p></form></details>
 <details class="panel settings-disclosure mogi-only" id="migration-section">
 <summary>Migration</summary>
+<h3>Course corrections</h3>
+<p>Replace an exact saved course name across all Mogi Teams and FFA sessions, including pending races.</p>
+<button type="button" id="migration-rename" class="secondary">Rename a course</button>
 <h3>Mark players across sessions</h3>
 <p>Link your names or a friend’s names across Teams and FFA without loading each session. Race results and roster names stay the same. Session ZIPs keep You and Friend markers, but not display names or links between friends’ aliases.</p>
 <fieldset id="profile-editor" hidden>
@@ -128,6 +134,18 @@
 <div class="inline"><button id="external-test" type="button" class="secondary">Test connection</button><button id="external-test-cancel" type="button" class="secondary" disabled>Cancel test</button></div>
 <p id="external-status" role="status"></p><p class="muted">Each request: 30 seconds, PNG at most 512×128 / 256 KiB, response body at most 16 KiB. Attempt: 300 seconds, no automatic retries. Stop capture or cancel the import to interrupt requests. Remote computation may continue after cancellation. Select External vision endpoint in Capture or Videos after configuring it. Normal Mogi mode still requires manual confirmation.</p></div></details><footer>Points by position: 15 · 12 · 10 · 9 · 8 · 7 · 6 · 5 · 4 · 3 · 2 · 1</footer>
 </main></div>
+<dialog id="course-rename" aria-labelledby="rename-title" aria-describedby="rename-help">
+<h2 id="rename-title">Rename a course</h2>
+<p id="rename-help">Changes every exact match in <strong>all Teams and FFA sessions</strong>, regardless of the Statistics filter. Capitalization and spaces matter. Worldwides is excluded.</p>
+<label>Saved course name<select id="rename-source"></select></label>
+<label>New course name<input id="rename-target" list="rename-suggestions" maxlength="200" autocomplete="off" placeholder="Choose a course or type a name"></label>
+<datalist id="rename-suggestions"></datalist>
+<div id="rename-preview" aria-live="polite"></div>
+<p class="muted">This edits race history, not future captures. To fix just one race, use Race history instead.</p>
+<p id="rename-status" role="status"></p>
+<div class="row-actions"><button type="button" id="rename-apply">Rename matches</button>
+<button type="button" class="secondary" id="rename-cancel">Cancel</button></div>
+</dialog>
 <dialog id="yolo-warning" aria-labelledby="yolo-title" aria-describedby="yolo-warning-text"><h2 id="yolo-title">Enable YOLO mode?</h2><p id="yolo-warning-text">This mode is extremely likely to make mistakes. You will likely need to edit race history, teams, and names manually.</p><div class="inline"><button id="yolo-confirm" type="button">Confirm - yolo</button><button id="yolo-cancel" type="button" class="secondary" autofocus>Cancel</button></div></dialog>
 <dialog id="folder-png-preview" aria-labelledby="folder-png-title" aria-describedby="folder-png-status"><div class="png-preview-heading"><h2 id="folder-png-title">Folder PNG</h2><button id="folder-png-close" type="button" class="secondary" autofocus>Close preview</button></div><label class="mogi-only teams-only">Race placements for team<select id="folder-png-team"><option value="">None</option></select></label><label class="ffa-only">Race placements for player<select id="folder-png-player"><option value="">None</option></select></label><p id="folder-png-status" role="status" class="muted"></p><div class="inline"><button id="folder-png-copy" type="button" disabled>Copy image</button><a id="folder-png-full-size" target="_blank" rel="noopener noreferrer" hidden>Open full-size PNG</a></div><img id="folder-png-image" alt="" hidden></dialog>
 </body></html>

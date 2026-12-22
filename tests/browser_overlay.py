@@ -68,8 +68,8 @@ def main():
                 expect(dashboard.locator('#stats-you')).to_have_text('Your average finish: 3.00 · 1 start · 1 podium')
                 expect(dashboard.locator('#stats-players .is-you')).to_contain_text('選手☆ 2-1')
                 expect(dashboard.locator('#stats-courses th button:first-child')).to_have_text(
-                    ['Course', 'Room races', 'Your starts', 'Your average'])
-                expect(dashboard.locator('#stats-courses tbody td')).to_have_text(['Rainbow Road', '1', '1', '3.00'])
+                    ['Course', 'Room races', 'Your starts', 'Your average', 'Best overall'])
+                expect(dashboard.locator('#stats-courses tbody td')).to_have_text(['Rainbow Road', '1', '1', '3.00', '—'])
                 compare = dashboard.get_by_label('Compare course averages')
                 expect(dashboard.locator('#compare-help')).to_be_hidden()
                 compare.check()

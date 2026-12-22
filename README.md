@@ -168,7 +168,9 @@ In Mogi Teams or FFA, click **Set as you** on your row in **Standings**. This hi
 
 **Statistics** combines all your Mogi Teams and FFA sessions by default. Choose **Teams only**, **FFA only** or **Loaded session** to narrow the results. Your averages use your confirmed starts, not an average of sessions.
 
-Select a **Courses** column to sort it, or select a course name to see your finishes over time. **Your course form** shows all your starts or just the last ten, with a rolling five-start average.
+Select a **Courses** column to sort it. **Best overall** ranks courses with at least five of your starts. It gives your overall average the weight of ten starts, so a short winning streak counts less than sustained results. Lower is better. Select a course name to see **Your course form** over all your starts or just the last ten, with a rolling five-start average.
+
+Use **Rename a course** in **Statistics** or **Settings → Migration** to fix a saved name across all Mogi Teams and FFA sessions. Review the exact spelling and match counts before applying. This includes pending races, even outside the selected statistics scope. To fix only one race, edit it in **Race history** instead.
 
 In **Settings → Migration**, choose **You** or **+ Add friend**, enter a display name and type part of a player name. Review the suggested dropdowns and **Save selections**. Repeat for each friend. Different aliases can belong to the same person without changing any race names.
 

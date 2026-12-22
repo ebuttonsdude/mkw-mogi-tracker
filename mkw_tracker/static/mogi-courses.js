@@ -5,6 +5,13 @@ window.MogiCourses = (() => {
   let sortKey = 'races', direction = -1, signature = '', chartRange = 'all';
   const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
 
+  function bestOverall(course, baseline) {
+    const starts = course.your_race_count;
+    if (starts < 5 || !Number.isFinite(baseline)) return null;
+    // Ten starts at the operator's own average keep small samples conservative.
+    return (course.your_average_finish * starts + 10 * baseline) / (starts + 10);
+  }
+
   function graph(history, offset) {
     const places = history.slice(offset);
     function node(tag, attrs, text) {
@@ -87,6 +94,7 @@ window.MogiCourses = (() => {
     const next = JSON.stringify([marked, stats.courses, stats.course_trends, [...friends], compare]);
     if (next === signature) return; // Keep keyboard focus and scroll position across polls.
     $('compare-help').hidden = !compare;
+    $('best-overall-help').hidden = !marked || compare;
     $('course-trend').hidden = !marked;
     const picker = $('trend-course');
     if (marked) {
@@ -114,7 +122,8 @@ window.MogiCourses = (() => {
     } else {
       columns.push({key: 'races', label: 'Room races', get: c => c.race_count, count: true});
       if (marked) columns.push({key: 'starts:avg', label: 'Your starts', get: starts, count: true},
-        {key: 'avg', label: 'Your average', get: mine});
+        {key: 'avg', label: 'Your average', get: mine},
+        {key: 'best', label: 'Best overall', get: c => bestOverall(c, stats.your_average_finish)});
     }
     const [grid, body] = table(columns.map(col => col.label));
     const controls = new Map();
@@ -155,6 +164,7 @@ window.MogiCourses = (() => {
       for (const col of columns.slice(1)) {
         const number = col.get(course);
         const td = cell(row, col.count ? number : average(number), col.key === 'avg' ? 'your-average' : '');
+        if (col.key === 'best' && number == null) td.title = 'At least 5 personal starts required';
         if (col.starts) td.append(el('small', startCount(col.starts(course)), 'muted'));
       }
       return {course, row};
@@ -172,7 +182,8 @@ window.MogiCourses = (() => {
         // Missing averages stay last in either direction; zero starts is a real count.
         if ((left == null) !== (right == null)) return left == null ? 1 : -1;
         const diff = typeof left === 'string' ? left.localeCompare(right) : left - right;
-        return direction * diff || a.course.localeCompare(b.course);
+        const tie = sortKey === 'best' ? b.your_race_count - a.your_race_count : 0;
+        return direction * diff || tie || a.course.localeCompare(b.course);
       });
       body.replaceChildren(...rows.map(item => item.row));
     }
@@ -185,5 +196,91 @@ window.MogiCourses = (() => {
     if (marked) showTrend(stats);
     signature = next;
   }
-  return {render};
+
+  function setupRename() {
+    const dialog = $('course-rename');
+    const source = $('rename-source'), target = $('rename-target');
+    const preview = $('rename-preview'), status = $('rename-status');
+    const apply = $('rename-apply'), cancel = $('rename-cancel');
+    let courses, mode, generation = 0;
+    function update() {
+      const row = courses.get(source.value), name = target.value.trim();
+      preview.replaceChildren();
+      apply.disabled = !row || !name || name === row.course;
+      apply.textContent = 'Rename matches';
+      if (!row) return;
+      const count = row.teams + row.ffa;
+      const races = count === 1 ? '1 race' : `${count} races`;
+      preview.append(el('strong', `${races} · ${row.teams} Teams · ${row.ffa} FFA · ${row.pending} pending`));
+      preview.append(`“${row.course}”`);
+      if (apply.disabled) return;
+      preview.append(` → “${name}”`);
+      if (courses.has(name)) preview.append('\nThis name is already in use. Those races will share one course name.');
+      apply.textContent = 'Rename ' + races;
+    }
+    async function open() {
+      if (!state || dialog.open) return;
+      if (timingEditing) {
+        message('Finish or cancel your race chapter edit before renaming courses.', true);
+        return;
+      }
+      const request = ++generation;
+      mode = state.tracker_mode;
+      courses = new Map();
+      source.replaceChildren();
+      target.value = '';
+      source.disabled = target.disabled = true;
+      update();
+      status.textContent = 'Loading saved names…';
+      dialog.showModal();
+      try {
+        const data = await api('/api/mogi/courses');
+        if (request !== generation || !dialog.open) return;
+        source.add(new Option('Choose an exact name', ''));
+        // List unknowns first and distinguish repeated spaces hidden by HTML.
+        const unknown = name => Number(/^unknown course/i.test(name));
+        const sorted = [...data.courses].sort((a, b) => unknown(b.course) - unknown(a.course));
+        for (const row of sorted) {
+          courses.set(row.course, row);
+          const label = row.course.replace(/ {2,}/g, spaces => '␠'.repeat(spaces.length));
+          source.add(new Option(`${label} (${row.teams + row.ffa})`, row.course));
+        }
+        const names = new Set([...data.suggestions, ...courses.keys()]);
+        $('rename-suggestions').replaceChildren(...Array.from(names, name => new Option(name, name)));
+        status.textContent = courses.size ? '' : 'No Mogi races to rename.';
+        source.disabled = target.disabled = !courses.size;
+        source.focus();
+      } catch (error) {
+        if (request === generation) status.textContent = error.message;
+      }
+    }
+    source.onchange = target.oninput = update;
+    apply.onclick = async () => {
+      const row = courses.get(source.value);
+      if (!dialog.open || !row || apply.disabled) return;
+      source.disabled = target.disabled = apply.disabled = cancel.disabled = true;
+      status.textContent = 'Renaming…';
+      let result;
+      try {
+        result = await api('/api/mogi/courses', 'PATCH', {
+          source: row.course, target: target.value.trim(), revision: row.revision, expected_tracker_mode: mode
+        });
+      } catch (error) {
+        status.textContent = error.message + ' Close and reopen to review the latest names.';
+        return;
+      } finally {
+        cancel.disabled = false;
+      }
+      dialog.close();
+      message(`Renamed “${result.source}” to “${result.target}” in ${result.renamed} Mogi ${result.renamed === 1 ? 'race' : 'races'}.`);
+      await refresh(false, true).catch(error => message('Course renamed, but the dashboard could not refresh. ' + error.message, true));
+    };
+    cancel.onclick = () => dialog.close();
+    dialog.oncancel = event => { if (cancel.disabled) event.preventDefault(); };
+    // A disabled action outside the open dialog would block background redraws.
+    dialog.onclose = () => { if (!dialog.open) apply.disabled = false; };
+    $('stats-rename').onclick = $('migration-rename').onclick = open;
+  }
+
+  return {render, setupRename};
 })();
