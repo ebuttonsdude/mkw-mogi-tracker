@@ -74,7 +74,7 @@ class LocalTransferTests(unittest.TestCase):
                 identity = f'extra-{index}'
                 self.store._db.execute('INSERT INTO history_folders VALUES (?,?,?,?)',
                                        (identity, identity, '2026-01-01', None))
-                self.store._db.execute('INSERT INTO sessions VALUES (?,?,?,?)',
+                self.store._db.execute('INSERT INTO sessions(id,started_at,folder_id,format) VALUES (?,?,?,?)',
                                        (identity, '2026-01-01', identity, 'teams'))
         self.store._db.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 20)
         payload = self.payload()
@@ -168,7 +168,10 @@ class LocalTransferTests(unittest.TestCase):
             finally:
                 store.close()
         for mode in ('mogi', 'ffa'):
-            payload['modes'][mode]['races'][0]['auto_confirmed'] = 1
+            rows = payload['modes'][mode]
+            rows['races'][0]['auto_confirmed'] = 1
+            rows['sessions'][0]['you_player_id'] = rows['players'][0]['id']
+            rows['players'][1]['is_friend'] = 1
         evidence = transfers.local_evidence(self.source, payload)
         before = {key: hashlib.sha256(source.path.read_bytes()).hexdigest() for key, source in evidence.items()}
         with patch.object(Path, 'read_bytes', side_effect=AssertionError('Evidence must stream')):
@@ -178,6 +181,9 @@ class LocalTransferTests(unittest.TestCase):
                 self.assertEqual(db.execute('SELECT COUNT(*) FROM result_revisions').fetchone()[0], 2)
                 if mode != 'ww':
                     self.assertEqual(db.execute('SELECT COUNT(*) FROM races WHERE auto_confirmed=1').fetchone()[0], 1)
+                    self.assertEqual(db.execute('SELECT p.name FROM sessions s JOIN players p '
+                                                'ON p.id=s.you_player_id AND p.session_id=s.id').fetchall(), [('選手 0',)])
+                    self.assertEqual(db.execute('SELECT name FROM players WHERE is_friend=1').fetchall(), [('選手 1',)])
                 filename = db.execute('SELECT filename FROM race_evidence').fetchone()[0]
                 copied = transfers.evidence_dir(self.target, mode) / filename
                 original = next(value for key, value in before.items() if key.startswith(mode + '/'))

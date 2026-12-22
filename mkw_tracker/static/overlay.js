@@ -101,7 +101,9 @@
     const node = element('section', 'standing-card');
     if (settings.alternating_backgrounds !== false) node.classList.add(index % 2 ? 'row-darker' : 'row-brighter');
     const teamId = isTeam ? row.id : row.team_id;
-    const highlighted = ffa ? settings.highlight_player_id != null && String(row.id) === String(settings.highlight_player_id) : settings.highlight_team_id != null && String(teamId) === String(settings.highlight_team_id);
+    const byPlayer = !isTeam && settings.highlight_player_id != null;
+    const highlighted = byPlayer ? row.id === settings.highlight_player_id
+      : settings.highlight_team_id != null && teamId === settings.highlight_team_id;
     node.classList.toggle('highlighted-team', highlighted);
     if (row.color && CSS.supports('color', row.color)) node.style.setProperty('--team-color', row.color);
     const rank = element('div', 'standing-rank', row.rank);
@@ -119,7 +121,7 @@
     if (highlighted) {
       const star = element('span', 'highlight-badge', '★');
       star.setAttribute('role', 'img');
-      star.setAttribute('aria-label', ffa ? 'Highlighted player' : 'Highlighted team');
+      star.setAttribute('aria-label', byPlayer ? 'Highlighted player' : 'Highlighted team');
       name.append(star);
       const color = /^#[0-9a-f]{6}$/i.test(row.color || '') ? row.color : '#ffffff';
       const tint = [1, 3, 5].map(start => parseInt(color.slice(start, start + 2), 16));
@@ -139,8 +141,13 @@
       const members = element('div', 'standing-members');
       for (const player of row.players || []) {
         const member = element('div', 'standing-member');
+        const memberName = element('span', 'member-name', player.name);
+        if (player.id === settings.highlight_player_id) {
+          member.classList.add('is-you');
+          memberName.append(element('span', 'highlight-badge', '★'));
+        }
         member.append(element('span', 'member-rank', player.rank ? `#${player.rank}` : ''),
-          element('span', 'member-name', player.name), element('span', 'member-points', player.points ?? 0));
+          memberName, element('span', 'member-points', player.points ?? 0));
         members.append(member);
       }
       node.append(members);

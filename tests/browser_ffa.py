@@ -137,12 +137,43 @@ def main():
                 expect(overlay.locator('.standing-subtitle')).to_have_count(0)
                 expect(overlay.locator('[aria-label="Highlighted player"]')).to_have_count(1)
                 expect(overlay.locator('.rank-movement')).to_have_count(0)
+                page.locator('#tab-standings').click()
+                page.get_by_role('button', name='Set as you: Élodie').click()
+                expect(overlay.locator('.highlighted-team')).to_contain_text('Élodie')
+                page.get_by_role('button', name='Mark friend: 日本語', exact=True).click()
+                expect(page.locator('#players .friend-badge')).to_have_count(1)
+                page.locator('#tab-statistics').click()
+                page.locator('#mogi-stats-scope').select_option('session')
+                expect(page.locator('#stats-you')).to_have_text('Your average finish: 2.00 · 1 start · 1 podium')
+                expect(page.locator('#stats-players .is-you')).to_contain_text('Élodie')
+                expect(page.locator('#friend-matchups tbody td')).to_have_text(['Rainbow Road', '1', '0–1', '2.00', '1.00'])
+                page.locator('#tab-standings').click()
+                # Simulate another tab switching folders after this tab rendered the button.
+                with app.lock:
+                    first_folder = app.store.active_session()['folder_id']
+                    second = app.store.create_session('Second room', ffa_session)
+                    other_me = app.store.add_player('Other player')['id']
+                    app.store.set_you_player(other_me, second['id'])
+                with page.expect_response(base + '/api/session/you') as stale:
+                    page.get_by_role('button', name='Clear You for Élodie').click()
+                assert stale.value.status == 400
+                page.locator('#tab-statistics').click()
+                expect(page.locator('#stats-summary')).to_contain_text('Session changed')
+                expect(page.locator('#stats-tables')).to_be_hidden()
+                with app.lock:
+                    assert app.store.active_session()['you_player_id'] == other_me
+                    app.store.load_session(first_folder, second['id'])
+                page.locator('#tab-standings').click()
+                page.evaluate('refresh(false, true)')
+                page.get_by_role('button', name='Clear You for Élodie').click()
+                expect(overlay.locator('.highlighted-team')).to_contain_text('日本語')
                 with app.lock:
                     app.store.create_race('ffa-second', 'Crown City')
                     app.store.submit_result('ffa-second', list(reversed(players)))
                 expect(overlay.locator('.rank-movement').first).to_be_visible(timeout=5000)
                 page.locator('#tab-history').click()
-                page.locator('#history').get_by_role('button', name='View folder PNG').click()
+                room = page.locator(f'#history [data-folder-id="{first_folder}"]')
+                room.get_by_role('button', name='View folder PNG').click()
                 expect(page.locator('#folder-png-team')).to_be_hidden()
                 expect(page.locator('#folder-png-player')).to_be_visible()
                 expect(page.locator('#folder-png-image')).to_be_visible(timeout=15000)
@@ -152,13 +183,38 @@ def main():
                 page.set_viewport_size({'width': 390, 'height': 844})
                 page.locator('#tab-standings').click()
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                # A protected background poll may update statistics, but not redraw focused controls.
+                page.locator('#tab-statistics').click()
+                expect(page.locator('#stats-players tbody tr')).to_have_count(12)
+                page.get_by_label('Compare course averages').check()
+                expect(page.locator('#compare-help')).to_be_visible()
+                page.locator('#auto-refresh').check()
+                page.locator('#auto-refresh').focus()
+                with app.lock:
+                    original = app.store.active_session()
+                    other = app.store.create_session('Other folder', ffa_session)
+                page.evaluate('refresh(true, true)')
+                expect(page.locator('#stats-tables')).to_be_hidden()
+                expect(page.locator('#session-stats h2')).to_contain_text('Other folder')
+                expect(page.locator('#auto-refresh')).to_be_focused()
+                page.locator('#auto-refresh').uncheck()
+                with app.lock:
+                    app.store.load_session(original['folder_id'], other['id'])
+                page.evaluate('refresh(false, true)')
+                expect(page.locator('#stats-tables')).to_be_visible()
+                expect(page.get_by_label('Compare course averages')).not_to_be_checked()
+                expect(page.locator('#compare-help')).to_be_hidden()
                 switch_mode('mogi')
                 with app.lock:
                     assert app.store.active_session()['id'] == team_session
                     assert app.store.get_team(team['id'])['name'] == 'Existing team'
                 page.locator('#tab-settings').click()
                 expect(graph).to_have_value('relative')
+                page.locator('#tab-statistics').click()
                 switch_mode('ww')
+                expect(page.locator('#tab-statistics')).to_be_hidden()
+                expect(page.locator('#ww-section')).to_be_visible()
+                page.locator('#tab-settings').click()
                 expect(page.locator('#settings-section')).to_be_visible()
                 expect(graph_details).to_be_hidden()
                 switch_mode('ffa')

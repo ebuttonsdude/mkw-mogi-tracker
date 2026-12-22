@@ -1,4 +1,5 @@
 """Only temporary sessions, generated images and fake secrets cross transfers."""
+from contextlib import closing
 from copy import deepcopy
 from io import BytesIO
 import json
@@ -98,14 +99,84 @@ class TransfersTests(unittest.TestCase):
 
     def test_older_archive_without_manual_order_uses_saved_insertion_order(self):
         payload = self.payload()
+        session = payload['modes']['mogi']['sessions'][0]
+        del session['you_player_id']
+        players = payload['modes']['mogi']['players']
+        for player in players:
+            del player['is_friend']
         recording = payload['modes']['mogi']['recordings'][0]
         del recording['fps']
         races = payload['modes']['mogi']['races']
         for race in races:
             del race['history_order']
         transfers.validate(payload)
+        self.assertIsNone(session['you_player_id'])
+        self.assertTrue(all(player['is_friend'] == 0 for player in players))
         self.assertIsNone(recording['fps'])
         self.assertEqual([r['history_order'] for r in races], [1, 2])
+
+    def test_you_and_friend_markers_follow_remapped_roster_in_each_copy(self):
+        payload = {'format': transfers.FORMAT, 'version': 1, 'modes': {}}
+        for mode in ('mogi', 'ffa'):
+            store = TrackerStore(':memory:', default_format='teams' if mode == 'mogi' else 'ffa')
+            self.addCleanup(store.close)
+            player = store.add_player('選手')
+            store.set_you_player(player['id'], store.active_session()['id'])
+            for name in ('友達', 'Friend'):
+                store.set_friend(store.add_player(name)['id'], True, store.active_session()['id'])
+            payload['modes'][mode] = transfers.collect(store, mode=mode)
+        restored, images = transfers.decode_archive(transfers.encode_archive(payload, {}))
+        for _ in range(2):
+            transfers.merge(self.target, restored, images)
+        for mode, original in payload['modes'].items():
+            store = TrackerStore(transfers.mode_dir(self.target, mode) / 'tracker.sqlite3')
+            self.addCleanup(store.close)
+            self.assertIsNone(store.active_session()['you_player_id'])
+            copies = store._rows('SELECT p.id,p.name FROM sessions s JOIN players p '
+                                 'ON p.id=s.you_player_id AND p.session_id=s.id')
+            self.assertEqual([p['name'] for p in copies], ['選手', '選手'])
+            self.assertNotIn(original['players'][0]['id'], [p['id'] for p in copies])
+            friends = store._rows('SELECT name FROM players WHERE is_friend=1 ORDER BY name')
+            self.assertEqual([p['name'] for p in friends], ['Friend', 'Friend', '友達', '友達'])
+
+    def test_old_database_exports_unmarked_players_without_upgrading(self):
+        store = TrackerStore(':memory:')
+        self.addCleanup(store.close)
+        store.add_player('Friend')
+        store._db.execute('ALTER TABLE players DROP COLUMN is_friend')
+        store._db.execute('PRAGMA query_only=ON')
+        self.assertEqual(transfers.collect(store)['players'][0]['is_friend'], 0)
+
+    def test_friend_marker_requires_binary_flag_on_active_player_other_than_you(self):
+        original = self.payload()
+        for value in (None, True, '1', 2, -1):
+            invalid = deepcopy(original)
+            invalid['modes']['mogi']['players'][0]['is_friend'] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                transfers.validate(invalid)
+        rows = original['modes']['mogi']
+        player = rows['players'][0]
+        player.update(is_friend=1, active=0)
+        with self.assertRaises(ValueError):
+            transfers.validate(original)
+        player['active'] = 1
+        rows['sessions'][0]['you_player_id'] = player['id']
+        with self.assertRaises(ValueError):
+            transfers.validate(original)
+
+    def test_you_marker_requires_active_player_in_same_session(self):
+        store = TrackerStore(':memory:')
+        self.addCleanup(store.close)
+        other = store.add_player('Same name')
+        store.create_session('Second', store.active_session()['id'])
+        archived = store.add_player('Same name')
+        store.delete_player(archived['id'])
+        rows = transfers.collect(store)
+        payload = {'format': transfers.FORMAT, 'version': 1, 'modes': {'mogi': rows}}
+        for invalid in (other['id'], archived['id'], 'not-found', 1):
+            rows['sessions'][1]['you_player_id'] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                transfers.validate(payload)
 
     def test_schema_relationships_and_scores_rejected(self):
         original = self.payload()
@@ -270,6 +341,35 @@ class MigrationTests(unittest.TestCase):
         (project / 'mkw_tracker' / 'static' / 'fonts' / 'linked.ttf').symlink_to(data / 'obs-connection.json')
         with self.assertRaises(ValueError):
             migrate(project, self.target, apply=True, theme_conflict='rename')
+
+    def test_preview_friend_table_migrates_and_marked_target_can_be_replaced(self):
+        project, data = self.source_project()
+        path = data / 'tracker.sqlite3'
+        with closing(TrackerStore(path)) as store:
+            session = store.active_session()['id']
+            me, friend, archived = store.snapshot()['players'][:3]
+            store.set_you_player(me['id'], session)
+            store.delete_player(archived['id'])
+            # The statistics preview stored friends in a separate table.
+            with store._db:
+                store._db.execute('ALTER TABLE players DROP COLUMN is_friend')
+                store._db.execute('''CREATE TABLE session_friends (
+                    session_id TEXT NOT NULL REFERENCES sessions(id),
+                    player_id TEXT NOT NULL REFERENCES players(id), PRIMARY KEY(session_id, player_id))''')
+                # Stale marks on You or archived players must not be revived.
+                store._db.executemany('INSERT INTO session_friends VALUES (?,?)',
+                                      [(session, p['id']) for p in (me, friend, archived)])
+        original = path.read_bytes()
+        for _ in range(2):
+            migrate(project, self.target, apply=True, categories={'sessions'}, conflict='overwrite')
+            self.assertEqual(path.read_bytes(), original)
+            with closing(TrackerStore(self.target / 'tracker.sqlite3')) as store:
+                folders = store._rows('SELECT folder_id FROM sessions WHERE you_player_id IS NOT NULL')
+                self.assertEqual(len(folders), 1)
+                store.load_session(folders[0]['folder_id'], store.active_session()['id'])
+                self.assertEqual(store.get_player(store.active_session()['you_player_id'])['name'], me['name'])
+                self.assertEqual([f['name'] for f in store.session_stats()['friends']], [friend['name']])
+                self.assertFalse(store._rows('PRAGMA foreign_key_check'))
 
     def test_session_conflicts_rename_skip_overwrite_and_abort(self):
         project, _ = self.source_project()

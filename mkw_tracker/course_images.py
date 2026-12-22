@@ -9,7 +9,7 @@ import re
 import unicodedata
 from uuid import uuid4
 
-from .courses import COURSES
+from .courses import COURSES, course_key as _key
 from .theme_library import _image
 
 MAX_LIBRARY_BYTES = 32 * 1024 * 1024
@@ -60,10 +60,6 @@ _LEGACY_COURSE_STEMS = {
     'track_rmc3': 'SNES Mario Circuit 3',
     'track_rvl1': 'SNES Vanilla Lake 1',
 }
-
-
-def _key(value):
-    return ''.join(c for c in unicodedata.normalize('NFKC', value).casefold() if c.isalnum())
 
 
 def canonical_course(value):

@@ -58,6 +58,7 @@ html, body { margin: 0; padding: 0; background: transparent !important; overflow
 .standing-member { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; gap: .4em; align-items: baseline; }
 .member-rank { color: var(--muted); font-size: .85em; }
 .member-name { overflow-wrap: anywhere; }
+.standing-member.is-you { color: var(--accent); font-weight: 850; }
 .member-points { font-weight: 800; font-variant-numeric: tabular-nums; }
 .standing-subtitle { color: var(--muted); font-size: .65em; margin-top: .3em; overflow-wrap: anywhere; }
 .overlay-empty { background: var(--card-background); border-radius: 14px; padding: 1em; color: var(--muted); }

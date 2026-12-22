@@ -19,9 +19,10 @@ try { folderExpansion = JSON.parse(localStorage.getItem(folderExpansionKey) || '
   if (!folderExpansion || typeof folderExpansion !== 'object' || Array.isArray(folderExpansion)) folderExpansion = {}; } catch { /* Storage may be unavailable. */ }
 // Each view owns its sections, keeping background capture and drafts intact.
 const tabSections = {
-  standings: ['team-section', 'player-section', 'ww-section'], capture: ['capture-section', 'review-section'],
+  standings: ['team-section', 'player-section', 'ww-section'], statistics: ['session-stats'],
+  capture: ['capture-section', 'review-section'],
   videos: ['import-section', 'videos-section'], history: ['history-section', 'manual-section', 'editor-panel', 'timing-panel', 'evidence-panel', 'penalty-panel', 'ww-editor-panel'],
-  chapters: ['recordings-section'], overlays: ['overlay-section'], settings: ['settings-section', 'discord-section', 'backup-section', 'experimental-section']
+  chapters: ['recordings-section'], overlays: ['overlay-section'], settings: ['settings-section', 'discord-section', 'migration-section', 'backup-section', 'experimental-section']
 };
 let activeTab = 'standings';
 function selectTab(name, focus = false) {
@@ -33,6 +34,7 @@ function selectTab(name, focus = false) {
     const tab = $(`tab-${key}`); tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1;
   });
   OverlaySources.setTab(name === 'overlays');
+  if (name === 'statistics' && state) loadSessionStats();
   try { localStorage.setItem('mkw-active-tab', name); } catch { /* Views work without storage. */ }
   if (focus) $(`tab-${name}`).focus();
 }
@@ -44,7 +46,8 @@ function setupTabs() {
     ids.forEach((id) => panel.append($(id))); main.insertBefore(panel, main.querySelector('footer'));
     const tab = $(`tab-${name}`); tab.addEventListener('click', () => selectTab(name));
     tab.addEventListener('keydown', (event) => {
-      const keys = Object.keys(tabSections); let index = keys.indexOf(name);
+      const keys = Object.keys(tabSections).filter(key => !$('tab-' + key).hidden);
+      let index = keys.indexOf(name);
       if (event.key === 'ArrowRight' || event.key === 'ArrowDown') index = (index + 1) % keys.length;
       else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') index = (index + keys.length - 1) % keys.length;
       else if (event.key === 'Home') index = 0;
@@ -644,6 +647,8 @@ function renderModeControl() {
 function renderTrackerMode() {
   const ww = state.tracker_mode === 'ww';
   document.body.dataset.trackerMode = state.tracker_mode || 'mogi';
+  $('tab-statistics').hidden = ww;
+  if (ww && activeTab === 'statistics') selectTab('standings');
   renderModeControl();
   modeText('product-description', 'Personal VR · Worldwides · Recording chapters', 'Mogi FFA · Individual scores · Recording chapters');
   modeText('player-help', '', 'Twelve individual players. Rename a player without losing their history.');
@@ -799,6 +804,182 @@ function openWWEditor(id) {
   $('ww-editor-panel').scrollIntoView({block: 'start'});
   form.elements.position.focus();
 }
+$('mogi-stats-scope').onchange = loadSessionStats;
+let statsRequest = 0;
+async function loadSessionStats() {
+  const request = ++statsRequest;
+  const sessionId = state.session.id;
+  const scope = $('mogi-stats-scope').value;
+  const loaded = scope === 'session';
+  const panel = $('session-stats');
+  const folder = state.folders.find(item => item.id === state.session.folder_id);
+  $('stats-title').textContent = loaded ? `Session statistics · ${folder?.name || sessionId}` : 'Mogi statistics · All sessions';
+  $('stats-player-title').textContent = loaded ? 'Players' : 'You and friends';
+  const current = () => request === statsRequest && activeTab === 'statistics' && state.session.id === sessionId;
+  const key = loaded ? sessionId : scope;
+  if (panel.dataset.scope !== key) {
+    panel.dataset.scope = key;
+    $('compare-courses').checked = false;
+    $('stats-summary').textContent = 'Loading statistics…';
+    $('stats-you').textContent = '';
+    $('stats-tables').hidden = true;
+  }
+  try {
+    const stats = await api(loaded ? '/api/session/stats' : `/api/session/stats?scope=${scope}`);
+    if (!current()) return;
+    if (loaded && stats.session_id !== sessionId) throw new Error('Session changed. Refresh to see its statistics.');
+    renderSessionStats(stats);
+  } catch (error) {
+    if (!current()) return;
+    $('stats-summary').textContent = error.message;
+    $('stats-you').textContent = '';
+    $('stats-tables').hidden = true;
+  }
+}
+function startCount(count, shared = false) {
+  return `${count} ${shared ? 'shared ' : ''}${count === 1 ? 'start' : 'starts'}`;
+}
+function average(value) {
+  return Number.isFinite(value) ? value.toFixed(2) : '—';
+}
+function renderSessionStats(stats) {
+  const marked = stats.you_player_id != null;
+  const count = stats.courses.reduce((total, course) => total + course.race_count, 0);
+  const you = stats.players.find(player => player.player_id === stats.you_player_id);
+  const history = stats.session_count != null;
+  const coverage = history ? `You marked in ${stats.marked_session_count} of ${stats.session_count} sessions · ` : '';
+  $('stats-summary').textContent = coverage + (count
+    ? `${count} confirmed ${count === 1 ? 'race' : 'races'} · Podiums count finishes in the top three.`
+    : history ? 'No confirmed races in this scope yet.' : 'No confirmed races in this session yet.');
+  $('stats-you').textContent = you?.race_count
+    ? `Your average finish: ${average(you.average_finish)} · ${startCount(you.race_count)} · ${you.podium_count} ${you.podium_count === 1 ? 'podium' : 'podiums'}`
+    : marked ? 'You have no confirmed starts yet.'
+      : history ? 'Mark yourself across sessions to see your personal results.'
+        : 'Choose “Set as you” in Standings to see your average finish.';
+  $('stats-tables').hidden = !count;
+  if (!count) return;
+  const friends = new Map(stats.friends.map(friend => [friend.player_id, friend.name]));
+  const names = new Set(['You']);
+  const duplicates = new Set();
+  for (const name of friends.values()) {
+    if (names.has(name)) duplicates.add(name);
+    names.add(name);
+  }
+  for (const [id, name] of friends) {
+    if (duplicates.has(name)) friends.set(id, `${name} · ${id.split(':').at(-1).slice(0, 6)}`);
+  }
+  const [players, playerRows] = table(['Player', 'Races', 'Average finish', 'Podiums']);
+  for (const player of stats.players) {
+    const row = el('tr');
+    const name = cell(row, friends.get(player.player_id) ?? player.name);
+    if (player.player_id === stats.you_player_id) {
+      if (history && player.name === 'You') row.classList.add('is-you');
+      else markYou(row, name);
+    }
+    if (friends.has(player.player_id)) name.append(el('span', 'Friend', 'friend-badge'));
+    if (!history && !player.active) name.append(el('span', 'Archived', 'muted'));
+    cell(row, player.race_count);
+    cell(row, average(player.average_finish));
+    cell(row, player.podium_count);
+    playerRows.append(row);
+  }
+  $('stats-players').replaceChildren(stats.players.length ? players :
+    el('p', 'No marked players have confirmed starts in this scope.', 'muted'));
+  const toggle = $('compare-courses');
+  $('compare-control').hidden = !friends.size;
+  if (!friends.size) toggle.checked = false;
+  toggle.onchange = () => MogiCourses.render(stats, friends, toggle.checked);
+  MogiCourses.render(stats, friends, toggle.checked);
+  $('stats-matchups').hidden = !marked;
+  if (marked) renderMatchups(stats.friends, friends);
+}
+let matchupSignature = '';
+// Per-friend course-table sorts survive refreshed results; the summary sort is global.
+const matchupSorts = new Map();
+const matchupSummary = {key: 'name', direction: 1};
+
+function matchupSummaryValue(friend) {
+  const key = matchupSummary.key;
+  if (key !== 'name' && !friend.race_count) return null;
+  return key === 'rate' ? friend.wins / friend.race_count : friend[key];
+}
+
+function renderMatchups(friends, labels) {
+  const list = $('friend-matchups');
+  // Leave open comparisons and keyboard focus alone on unchanged polls.
+  const signature = JSON.stringify(friends);
+  if (matchupSignature === signature) return;
+  matchupSignature = signature;
+  $('matchup-help').textContent = friends.length
+    ? 'Only races you both finished count. A win means you finished ahead of your friend. '
+      + 'The W–L column sorts by win rate.'
+    : 'Use “Mark friend” in Standings to compare finishes by course.';
+  $('matchup-controls').hidden = friends.length < 2;
+  const reverse = $('matchup-reverse');
+  function orderFriends() {
+    reverse.textContent = matchupSummary.direction === 1 ? 'Ascending' : 'Descending';
+    items.sort(({friend: a}, {friend: b}) => {
+      const left = matchupSummaryValue(a), right = matchupSummaryValue(b);
+      // Friends without shared races stay last in both directions for numeric sorts.
+      if ((left == null) !== (right == null)) return left == null ? 1 : -1;
+      const diff = typeof left === 'string' ? left.localeCompare(right) : left - right;
+      return matchupSummary.direction * diff || a.name.localeCompare(b.name) || a.player_id.localeCompare(b.player_id);
+    });
+    list.replaceChildren(...items.map(item => item.node));
+  }
+  $('matchup-sort').onchange = event => {
+    matchupSummary.key = event.target.value;
+    matchupSummary.direction = ['race_count', 'rate'].includes(matchupSummary.key) ? -1 : 1;
+    orderFriends();
+  };
+  reverse.onclick = () => {
+    matchupSummary.direction *= -1;
+    orderFriends();
+  };
+  const expanded = new Map(Array.from(list.children, node => [node.dataset.player, node.open]));
+  const items = friends.map((friend, index) => {
+    const label = labels.get(friend.player_id);
+    if (!friend.race_count) return {friend, node: el('p', `${label} · No confirmed races together yet.`, 'muted')};
+    const details = el('details');
+    details.dataset.player = friend.player_id;
+    details.open = expanded.get(friend.player_id) ?? index === 0;
+    const summary = el('summary', label);
+    summary.append(el('span', `${friend.wins} W · ${friend.losses} L`, 'matchup-record'),
+      el('span', `${startCount(friend.race_count, true)} · You: ${average(friend.your_average_finish)} · Them: ${average(friend.friend_average_finish)}`, 'matchup-means muted'));
+    details.append(summary);
+    const sort = matchupSorts.get(friend.player_id) ?? {key: 'races', direction: -1};
+    matchupSorts.set(friend.player_id, sort);
+    const columns = [
+      {key: 'course', label: 'Course', get: course => course.course},
+      {key: 'races', label: 'Races', get: course => course.race_count, count: true},
+      {key: 'rate', label: 'W–L', count: true, title: 'Win rate: wins divided by shared starts',
+       get: course => course.race_count ? course.wins / course.race_count : null},
+      {key: 'your_average_finish', label: 'Your avg.', get: course => course.your_average_finish},
+      {key: 'friend_average_finish', label: 'Their avg.', get: course => course.friend_average_finish}
+    ];
+    const rows = friend.courses.map(course => {
+      const row = el('tr');
+      cell(row, course.course);
+      cell(row, course.race_count);
+      cell(row, `${course.wins}–${course.losses}`, 'matchup-record').title =
+        `${Math.round(course.wins / course.race_count * 100)}% win rate`;
+      cell(row, course.your_average_finish.toFixed(2), 'your-average');
+      cell(row, course.friend_average_finish.toFixed(2));
+      return {course, row};
+    });
+    const [matchups] = table(columns.map(column => column.label));
+    MogiCourses.sortTable(matchups, columns, rows, sort);
+    const wrap = el('div', undefined, 'table-wrap');
+    wrap.append(matchups);
+    details.append(wrap);
+    return {friend, node: details};
+  });
+  orderFriends();
+}
+function markYou(row, name, label = 'You') {
+  row.classList.add('is-you');
+  name.append(el('span', label, 'you-badge'));
+}
 let readerDefaultApplied = false;
 function render() {
   if (!readerDefaultApplied) {
@@ -833,6 +1014,11 @@ function render() {
     return;
   }
   const ffa = state.tracker_mode === 'ffa';
+  const you = state.players.find(player => player.id === state.session.you_player_id);
+  $('overlay-you').hidden = !you;
+  $('overlay-you').textContent = you
+    ? `You: ${you.name}. This session’s selection overrides manual highlights on all sources. Clear it in Standings to use the saved highlights.`
+    : '';
   const room = state.room || {};
   $('logged-races').textContent = `Races logged: ${room.logged_races ?? 0} · Results confirmed: ${room.scored_races ?? 0} / ${room.expected_races ?? 12}`;
   $('player-count').textContent = `Recorded players: ${state.players.length}`;
@@ -851,7 +1037,10 @@ function render() {
   const rankedTeams = [...state.teams].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   rankedTeams.forEach((team, index) => {
     const displayTeam = state.display_standings?.teams.find((entry) => same(entry.id, team.id));
-    const row = el('tr'); row.classList.add('team-colored'); row.style.setProperty('--team-color', displayTeam?.color || 'var(--teal)'); cell(row, `${displayTeam?.rank || index + 1}. ${team.name}`); cell(row, team.points, 'points'); cell(row, team.penalty_points || 0, 'penalty-points');
+    const row = el('tr'); row.classList.add('team-colored'); row.style.setProperty('--team-color', displayTeam?.color || 'var(--teal)');
+    const name = cell(row, `${displayTeam?.rank || index + 1}. ${team.name}`);
+    if (team.id === you?.team_id) markYou(row, name, 'Your team');
+    cell(row, team.points, 'points'); cell(row, team.penalty_points || 0, 'penalty-points');
     cell(row, index ? `${rankedTeams[index - 1].points - team.points} points` : 'Leader', 'team-gap');
     const controls = el('div', undefined, 'row-actions');
     controls.append(button('Rename', async () => {
@@ -881,7 +1070,13 @@ function render() {
     ? (state.display_standings?.players || []).map(player => rosterById.get(String(player.id))).filter(Boolean)
     : [...state.players].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   rankedPlayers.forEach((player, index) => {
-    const row = el('tr'); const displayPlayer = state.display_standings?.players.find((entry) => same(entry.id, player.id)); if (displayPlayer?.color) { row.classList.add('team-colored'); row.style.setProperty('--team-color', displayPlayer.color); } cell(row, ffa ? displayPlayer?.rank || index + 1 : index + 1, 'player-number'); cell(row, player.name, 'player-name');
+    const row = el('tr'); const displayPlayer = state.display_standings?.players.find((entry) => same(entry.id, player.id));
+    if (displayPlayer?.color) { row.classList.add('team-colored'); row.style.setProperty('--team-color', displayPlayer.color); }
+    cell(row, ffa ? displayPlayer?.rank || index + 1 : index + 1, 'player-number');
+    const name = cell(row, player.name, 'player-name');
+    const marked = player === you;
+    if (marked) markYou(row, name);
+    if (player.is_friend) name.append(el('span', 'Friend', 'friend-badge'));
     if (!ffa) {
       const select = el('select'); select.setAttribute('aria-label', `Team for ${player.name}`);
       options(select, state.teams, 'Unassigned', player.team_id);
@@ -899,6 +1094,29 @@ function render() {
       cell(row, Number.isInteger(change) && change !== 0 ? `${change > 0 ? '▲' : '▼'}${Math.abs(change)}` : '—');
     }
     const controls = el('div', undefined, 'row-actions');
+    const toggle = button(marked ? 'Clear You' : 'Set as you', async () => {
+      await api('/api/session/you', 'PATCH', {
+        player_id: marked ? null : player.id, expected_session_id: player.session_id,
+        expected_tracker_mode: ffa ? 'ffa' : 'mogi'
+      });
+      await refresh(false, true);
+      message(marked ? 'Player marker cleared for this session.' : `You: ${player.name} · saved for this session.`);
+    });
+    toggle.setAttribute('aria-label', marked ? `Clear You for ${player.name}` : `Set as you: ${player.name}`);
+    controls.append(toggle);
+    if (!marked) {
+      const label = player.is_friend ? 'Unmark friend' : 'Mark friend';
+      const friend = button(label, async () => {
+        await api('/api/session/friend', 'PATCH', {
+          player_id: player.id, is_friend: !player.is_friend, expected_session_id: player.session_id,
+          expected_tracker_mode: ffa ? 'ffa' : 'mogi'
+        });
+        await refresh(false, true);
+        message(player.is_friend ? `Removed ${player.name} from comparisons.` : `Marked ${player.name} as a friend for this session.`);
+      });
+      friend.setAttribute('aria-label', `${label}: ${player.name}`);
+      controls.append(friend);
+    }
     controls.append(button('Rename', async () => {
       const name = window.prompt('Player name', player.name);
       if (name === null) return;
@@ -920,7 +1138,7 @@ function render() {
   }
 }
 async function refresh(background = false, afterCurrent = false) {
-  // A reorder requires a snapshot started after its write. Other callers
+  // Reorders and player markers require a snapshot started after their write. Other callers
   // still coalesce overlapping polls/refreshes without waiting.
   while (refreshing) {
     if (!afterCurrent) return;
@@ -954,11 +1172,13 @@ async function refresh(background = false, afterCurrent = false) {
       renderImports(false);
       $('capture').textContent = captureStatus();
     } else render();
+    // Statistics is read-only, so it can follow a folder change even during an edit.
+    if (activeTab === 'statistics') loadSessionStats();
     if (background) window.scrollTo(scroll);
   } finally { refreshing = null; finish(); }
 }
 function canAutoRefresh() {
-  return !dragRaceRow && $('auto-refresh').checked && !$('folder-png-preview').open;
+  return !dragRaceRow && $('auto-refresh').checked && !$('folder-png-preview').open && !$('course-rename').open;
 }
 function canRedraw() {
   return !document.querySelector('.race-order :focus') && !backupBusy && !$('external-settings').dataset.testing && !themeMutationBusy && themeImageReads === 0 &&
@@ -1680,6 +1900,7 @@ $('camera-settings').addEventListener('submit', (event) => {
   }).finally(() => renderCameras(state?.cameras));
 });
 setupTabs();
+MogiCourses.setupRename();
 run($('refresh'), refresh);
 
 

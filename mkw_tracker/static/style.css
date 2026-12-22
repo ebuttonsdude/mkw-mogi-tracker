@@ -3,6 +3,84 @@
 .auto-refresh{display:flex;align-items:center;gap:8px;white-space:nowrap}.auto-refresh input{width:18px;min-height:18px}.header-actions{flex-wrap:wrap}.capture-card{border-top:1px solid var(--line);padding-top:20px;margin-top:20px}.capture-card h3{margin:0}.capture-screenshot{display:block;width:100%;max-width:960px;height:auto;border:1px solid var(--line);border-radius:6px;margin:16px 0}.capture-placement{background:var(--input);padding:12px;border:1px solid var(--line);border-radius:6px;display:grid;gap:10px}.capture-placement p{margin:0;overflow-wrap:anywhere}.review-reasons{color:var(--amber)}
 /* Let the mobile standings shrink around their independently scrollable tables. */
 .standings > .panel{min-width:0}
+tr.is-you { background: color-mix(in srgb, var(--teal) 15%, var(--panel)); outline: 2px solid var(--teal); outline-offset: -2px; }
+.you-badge, .friend-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 12px; background: var(--teal); color: var(--accent-text); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.friend-badge { background: var(--input); color: var(--amber); }
+#stats-matchups { grid-column: 1 / -1; min-width: 0; }
+#best-overall-help { margin: 8px 0; color: var(--muted); font-size: .9rem; }
+#best-overall-help summary { cursor: pointer; }
+#course-rename { overflow-wrap: anywhere; }
+#course-rename h2 { margin-top: 0; }
+#course-rename label { margin: 16px 0; }
+#rename-preview:not(:empty) { padding: 12px; background: var(--input); border-radius: 8px; white-space: pre-wrap; }
+#rename-preview strong { display: block; margin-bottom: 4px; color: var(--teal); }
+#rename-status { color: var(--red); }
+#stats-courses, #friend-matchups .table-wrap { max-height: max(34rem, 70vh); }
+#matchup-controls { margin: 0 0 12px; }
+#matchup-controls label { flex: 0 1 16rem; }
+.sortable-courses th { position: sticky; top: 0; z-index: 1; background: var(--panel); padding-block: 4px; }
+.sortable-courses button { display: block; width: 100%; color: inherit; text-align: inherit; background: transparent; border: 0; padding: 4px 0; font-size: inherit; overflow-wrap: anywhere; }
+.sortable-courses button:hover, .sortable-courses button:focus-visible { text-decoration: underline; }
+.sortable-courses button:focus-visible { outline-offset: 1px; }
+.sortable-courses th button { min-height: 32px; }
+.sortable-courses th button::after { content: ""; display: inline-block; margin: 0 3px 2px 6px; width: .42em; height: .42em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .5; }
+.sortable-courses th [data-direction] { color: var(--teal); }
+.sortable-courses th [data-direction]::after { opacity: 1; }
+.sortable-courses th [data-direction=ascending]::after { transform: rotate(225deg); margin-bottom: 0; }
+#stats-courses tbody tr:has([aria-pressed=true]) { background: color-mix(in srgb, var(--teal) 12%, var(--panel)); box-shadow: inset 3px 0 var(--teal); }
+#stats-courses td:first-child { padding-block: 4px; }
+#stats-courses td button { font-weight: 550; }
+#group-picks, #course-trend { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px; }
+#group-picks h3, #course-trend h3 { margin: 0 0 12px; }
+#group-picks p { margin: 8px 0; font-size: .9rem; }
+#group-friends { display: flex; flex-wrap: wrap; gap: 8px; max-height: 12rem; overflow: auto; }
+#group-friends label { min-width: 0; overflow-wrap: anywhere; cursor: pointer; padding: 4px 12px 4px 6px; border-radius: 8px; border: 1px solid var(--line); }
+#group-friends input { flex: none; }
+#group-friends label:has(:checked) { border-color: var(--teal); background: var(--input); }
+#group-results .pick-heading { margin-top: 16px; font-weight: 650; }
+#group-results ol { list-style-position: inside; padding: 0; margin: 0; }
+#group-results li { background: var(--input); padding: 4px 12px 10px; margin-bottom: 6px; border-radius: 8px; overflow-wrap: anywhere; }
+#group-results li:first-child { box-shadow: inset 3px 0 var(--teal); }
+#group-results button { padding: 0; max-width: calc(100% - 6rem); text-align: left; background: none; color: var(--text); overflow-wrap: anywhere; }
+#group-results button:hover, #group-results button:focus-visible { text-decoration: underline; }
+#group-results strong { float: right; line-height: 42px; color: var(--teal); }
+#group-results small { display: block; clear: both; }
+.trend-controls { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; }
+.trend-controls label { min-width: 0; }
+.trend-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-block: 16px; }
+.trend-metrics strong { display: block; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.trend-metrics span, .trend-legend, #trend-detail p { font-size: .9rem; }
+#trend-detail p { margin-block: 6px; }
+#trend-detail svg { display: block; width: 100%; max-height: 280px; }
+#trend-detail svg text { fill: var(--muted); font-size: 14px; }
+#trend-detail polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.trend-raw { stroke: var(--muted); stroke-width: 1.5; opacity: .65; }
+.trend-mean { stroke: var(--teal); stroke-width: 3; }
+#trend-detail circle { fill: var(--text); }
+.trend-legend { display: flex; justify-content: center; gap: 16px; margin: 6px 0 16px; }
+.trend-legend span::before { content: ""; display: inline-block; width: 1rem; border-top: 2px solid var(--muted); vertical-align: middle; margin-right: 6px; }
+.trend-legend span + span::before { border-color: var(--teal); border-width: 3px; }
+#friend-matchups details { border-top: 1px solid var(--line); }
+#friend-matchups summary { padding: 12px 0; font-weight: 700; cursor: pointer; overflow-wrap: anywhere; }
+.matchup-means { display: block; clear: right; margin-top: 4px; font-size: .9rem; font-weight: 500; }
+#friend-matchups p { overflow-wrap: anywhere; }
+.matchup-record { white-space: nowrap; font-variant-numeric: tabular-nums; }
+summary .matchup-record { float: right; color: var(--amber); margin-left: 8px; }
+#overlay-you, #stats-title, #session-stats td:first-child { overflow-wrap: anywhere; }
+#session-stats td:first-child { min-width: 6rem; }
+#stats-courses .course-title { min-width: 0; flex-wrap: wrap; }
+.sortable-courses th { overflow-wrap: anywhere; }
+#stats-courses small { white-space: nowrap; font-weight: 400; }
+#compare-control { margin-bottom: 8px; }
+#stats-tables { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px; }
+#stats-tables > div { min-width: 0; }
+#stats-tables :is(td, th):not(:first-child) { text-align: right; }
+#stats-you, .your-average { font-weight: 700; color: var(--teal); font-variant-numeric: tabular-nums; }
+@media(max-width:1100px) { #stats-tables { grid-template-columns: minmax(0, 1fr); } }
+@media(max-width:600px) {
+  #stats-tables :is(td, th) { padding-inline: 4px; }
+  #session-stats td:first-child { min-width: 4.5rem; }
+}
 @media(max-width:1000px){.standings{grid-template-columns:minmax(0,1fr)}}
 
 .race-drag { cursor: grab; user-select: none; }
@@ -25,10 +103,10 @@ header{position:relative;border-bottom:1px solid var(--line);margin-bottom:16px;
 #camera-settings { display: grid; gap: .7rem; }
 #camera-settings select { max-width: 100%; }
 #camera-obs-fields[hidden] { display: none; }
-#folder-png-preview,#yolo-warning{width:min(1100px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);box-shadow:0 12px 48px #0008}
-#folder-png-preview::backdrop,#yolo-warning::backdrop{background:#000b}.png-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.png-preview-heading h2{margin:0;overflow-wrap:anywhere}#folder-png-close{flex-shrink:0}#folder-png-image{display:block;width:100%;height:auto;margin-top:20px;border-radius:6px}#folder-png-status{overflow-wrap:anywhere}
-#yolo-warning{width:min(600px,calc(100vw - 32px))}
-@media(max-width:600px){#folder-png-preview,#yolo-warning{padding:16px}.png-preview-heading{align-items:flex-start;flex-direction:column}}
+#folder-png-preview,#yolo-warning,#course-rename{width:min(1100px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);box-shadow:0 12px 48px #0008}
+#folder-png-preview::backdrop,#yolo-warning::backdrop,#course-rename::backdrop{background:#000b}.png-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.png-preview-heading h2{margin:0;overflow-wrap:anywhere}#folder-png-close{flex-shrink:0}#folder-png-image{display:block;width:100%;height:auto;margin-top:20px;border-radius:6px}#folder-png-status{overflow-wrap:anywhere}
+#yolo-warning,#course-rename{width:min(600px,calc(100vw - 32px))}
+@media(max-width:600px){#folder-png-preview,#yolo-warning,#course-rename{padding:16px}.png-preview-heading{align-items:flex-start;flex-direction:column}}
 
 /* WW reuses capture and session controls but has no Mogi roster or scoring UI. */
 body:not([data-tracker-mode="ww"]) .ww-only,
@@ -73,3 +151,18 @@ body[data-tracker-mode="ffa"] #view-standings { grid-template-columns:minmax(0,1
 
 .tracker-mode-field { display: grid; gap: 6px; }
 #mode-switch-warning { position: fixed; z-index: 100; max-width: min(22rem, calc(100vw - 16px)); padding: 8px 12px; border: 1px solid #ffaaaa; border-radius: 6px; background: #821d29; color: white; pointer-events: none; }
+
+#profile-editor { min-width: 0; padding: 0; border: 0; }
+#profile-editor legend { padding: 0; }
+#profile-editor .inline label { min-width: 0; flex: 1 1 14rem; }
+#profile-editor :is(input:not([type=checkbox]), select) { width: 100%; min-width: 0; }
+#profile-count { margin-inline-start: auto; }
+#profile-rows { max-height: 50vh; overflow: auto; margin: 12px 0; }
+.profile-row { display: grid; grid-template-columns: minmax(0,1fr) 10rem minmax(0,1fr); gap: 12px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.profile-row small { display: block; }
+.profile-warning { color: var(--amber); }
+.profile-change { color: var(--teal); }
+@media(max-width:700px) {
+  .profile-row { grid-template-columns: 1fr auto; gap: 4px; }
+  .profile-row select { grid-column: 1 / -1; }
+}

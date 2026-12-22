@@ -12,6 +12,8 @@ import sqlite3
 from uuid import uuid4
 
 from .track_icons import icon_url
+from .courses import stats_course
+from .mogi_stats import course_trends
 
 _UNSET = object()
 _RACE_SELECT = """SELECT r.*, r.rowid AS entry_order, first.rowid AS confirmed_order
@@ -114,18 +116,24 @@ class TrackerStore:
             if not self._rows("SELECT * FROM current_session"):
                 session_id = self._new_session()
                 self._write("INSERT INTO current_session VALUES (1, ?)", (session_id,))
+        self._db.create_function("mkw_canonical_course", 1, stats_course, deterministic=True)
 
     def _migrate_history(self):
         """Upgrade existing databases without replacing identities or results."""
         self._write("""CREATE TABLE IF NOT EXISTS history_folders (
             id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL)""")
+        self._write("""CREATE TABLE IF NOT EXISTS mogi_profiles (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL)""")
         additions = {
             "history_folders": [("lounge_id", "TEXT")],
             "recordings": [("fps", "TEXT")],
-            "players": [("active", "INTEGER NOT NULL DEFAULT 1")],
+            "players": [("active", "INTEGER NOT NULL DEFAULT 1"),
+                        ("is_friend", "INTEGER NOT NULL DEFAULT 0 CHECK(is_friend IN (0,1))"),
+                        ("friend_profile_id", "TEXT")],
             "teams": [("active", "INTEGER NOT NULL DEFAULT 1"), ("color", "TEXT")],
             "sessions": [("folder_id", "TEXT REFERENCES history_folders(id)"),
-                         ("format", "TEXT NOT NULL DEFAULT 'teams'")],
+                         ("format", "TEXT NOT NULL DEFAULT 'teams'"),
+                         ("you_player_id", "TEXT REFERENCES players(id) ON DELETE SET NULL")],
             "races": [("folder_id", "TEXT REFERENCES history_folders(id)"),
                       ("created_at", "TEXT"), ("history_order", "INTEGER"),
                       ("auto_confirmed", "INTEGER NOT NULL DEFAULT 0 CHECK(auto_confirmed IN (0,1))")],
@@ -360,8 +368,32 @@ class TrackerStore:
     def delete_player(self, player_id):
         with self._transaction():
             player = self._active("players", player_id)
-            self._write("UPDATE players SET active=0 WHERE id=?", (player["id"],))
+            self._write("UPDATE sessions SET you_player_id=NULL WHERE id=? AND you_player_id=?",
+                        (player["session_id"], player["id"]))
+            self._write("UPDATE players SET active=0, is_friend=0, friend_profile_id=NULL WHERE id=?", (player["id"],))
         return self._get("players", player["id"])
+
+    def set_you_player(self, player_id, expected_session_id):
+        with self._transaction():
+            self._expect_session(expected_session_id)
+            if player_id is not None:
+                player_id = self.get_player(player_id)["id"]
+                self._write("UPDATE players SET is_friend=0, friend_profile_id=NULL WHERE id=? AND is_friend=1", (player_id,))
+            self._write("UPDATE sessions SET you_player_id=? WHERE id=?", (player_id, expected_session_id))
+        return self._get("sessions", expected_session_id)
+
+    def set_friend(self, player_id, is_friend, expected_session_id):
+        if type(is_friend) is not bool:
+            raise ValueError("is_friend must be true or false")
+        with self._transaction():
+            self._expect_session(expected_session_id)
+            player_id = self.get_player(player_id)["id"]
+            if is_friend and player_id == self.active_session()["you_player_id"]:
+                raise ValueError("Choose a different player to compare with you")
+            self._write("""UPDATE players SET is_friend=?,
+                friend_profile_id=CASE WHEN ? THEN friend_profile_id END WHERE id=?""",
+                        (is_friend, is_friend, player_id))
+        return self._get("players", player_id)
 
     def delete_team(self, team_id):
         with self._transaction():
@@ -774,6 +806,86 @@ class TrackerStore:
             entry = self._rows('SELECT * FROM race_evidence WHERE race_id=? AND filename=? AND kind=?', (race_id, filename, kind))[0]
         entry['url'] = '/evidence/' + filename
         return entry
+
+    def session_stats(self):
+        """Read only the loaded session, without hydrating races or history."""
+        with self._transaction(readonly=True):
+            session = self.active_session()
+            # Keep archived finishers in the room. Only the latest confirmed
+            # placements count, regardless of penalties or current team membership.
+            you = session["you_player_id"]
+            players = self._rows("""
+                SELECT p.player_id, players.name, players.active, COUNT(*) AS race_count,
+                       MIN(p.position) AS best_finish, AVG(p.position) AS average_finish,
+                       SUM(p.position <= 3) AS podium_count
+                FROM races r JOIN placements p ON p.race_id=r.id AND p.revision=r.revision
+                JOIN players ON players.id=p.player_id
+                WHERE r.session_id=? AND r.revision>0
+                GROUP BY p.player_id ORDER BY average_finish, players.name, p.player_id""", (session["id"],))
+            courses = self._rows("""
+                SELECT mkw_canonical_course(r.course) AS course, COUNT(*) AS race_count,
+                       COUNT(p.position) AS your_race_count,
+                       AVG(p.position) AS your_average_finish
+                FROM races r LEFT JOIN placements p ON p.race_id=r.id AND p.revision=r.revision AND p.player_id=?
+                WHERE r.session_id=? AND r.revision>0
+                GROUP BY 1 ORDER BY race_count DESC, course""", (you, session["id"]))
+            # Each friend's own starts per course, independent of You and of any
+            # head-to-head pairing. One set-based query covers all friends.
+            finishes = {}
+            for row in self._rows("""
+                SELECT mkw_canonical_course(r.course) AS course, f.id AS player_id,
+                       COUNT(*) AS race_count,
+                       AVG(pl.position) AS average_finish
+                FROM races r
+                JOIN placements pl ON pl.race_id=r.id AND pl.revision=r.revision
+                JOIN players f ON f.id=pl.player_id AND f.session_id=r.session_id
+                WHERE r.session_id=? AND r.revision>0 AND f.active=1 AND f.is_friend=1
+                GROUP BY 1, f.id""", (session["id"],)):
+                finishes.setdefault(row["course"], {})[row["player_id"]] = {
+                    "race_count": row["race_count"], "average_finish": row["average_finish"]}
+            for course in courses:
+                course["friend_finishes"] = finishes.get(course["course"], {})
+            return {"session_id": session["id"], "you_player_id": you,
+                    "your_average_finish": next((p["average_finish"] for p in players if p["player_id"] == you), None),
+                    "players": players, "courses": courses, "friends": self._matchups(session["id"], you),
+                    "course_trends": course_trends(self, {'mogi': 'main'}, session["id"])}
+
+    def _matchups(self, session_id, you):
+        friends = self._rows("""SELECT id AS player_id, name FROM players
+            WHERE session_id=? AND active=1 AND is_friend=1 ORDER BY name, rowid""", (session_id,))
+        by_id = {friend["player_id"]: friend for friend in friends}
+        for friend in friends:
+            friend.update(race_count=0, wins=0, losses=0, courses=[],
+                          your_average_finish=None, friend_average_finish=None)
+        if not friends or you is None:
+            return friends
+
+        # Join both finishers to the same current revision. A substitute's
+        # absence is neither a win nor a loss for the other player.
+        rows = self._rows("""
+            SELECT p.player_id, mkw_canonical_course(r.course) AS course, COUNT(*) AS race_count,
+                   SUM(me.position < p.position) AS wins, SUM(me.position > p.position) AS losses,
+                   SUM(me.position) AS your_sum, SUM(p.position) AS friend_sum,
+                   AVG(me.position) AS your_average_finish, AVG(p.position) AS friend_average_finish
+            FROM races r
+            JOIN placements me ON me.race_id=r.id AND me.revision=r.revision AND me.player_id=?
+            JOIN placements p ON p.race_id=r.id AND p.revision=r.revision
+            JOIN players f ON f.id=p.player_id AND f.session_id=r.session_id
+            WHERE r.session_id=? AND r.revision>0 AND f.active=1 AND f.is_friend=1
+            GROUP BY p.player_id, 2 ORDER BY race_count DESC, course""", (you, session_id))
+        for row in rows:
+            friend = by_id[row.pop("player_id")]
+            # Exact integer sums feed the overall means; course rows keep means only.
+            for key in ("your_sum", "friend_sum"):
+                friend[key] = friend.get(key, 0) + row.pop(key)
+            friend["courses"].append(row)
+            for key in ("race_count", "wins", "losses"):
+                friend[key] += row[key]
+        for friend in friends:
+            if friend["race_count"]:
+                friend["your_average_finish"] = friend.pop("your_sum") / friend["race_count"]
+                friend["friend_average_finish"] = friend.pop("friend_sum") / friend["race_count"]
+        return friends
 
     def snapshot(self, *, session_id=None, include_history=True):
         """Read full dashboard history, or just one session for an output/report."""

@@ -98,6 +98,67 @@ Scores are calculated from finishing positions, not the game’s displayed point
 
 ![Team standings with fictional example players](images/standings.png)
 
+### Mark yourself and check Statistics
+
+Click **Set as you** on your player row in **Standings**. Your row and your current team stand out on the dashboard and OBS browser overlay. This takes priority over manual highlights on every source, including the main highlight used by optional Discord presence. Click another player's button to switch, or **Clear You** to go back to the saved highlights.
+
+**Statistics** starts with **Combined · Teams + FFA** across all Mogi sessions, regardless of the loaded folder. Choose **Teams only** or **FFA only** to separate the formats. **Loaded session** still shows every finisher in one room. Worldwides stays separate.
+
+Check how many sessions have **You** marked. The course table counts all confirmed room races, including those where you aren’t marked. Your starts, podiums (first through third) and averages use only your confirmed finishes. Every start has equal weight, even when sessions differ in length. A dash means no finish. Corrections replace the previous result; penalties change points, not places.
+
+### Sort courses and check your form
+
+**Courses** starts with the most frequently raced courses. Select a column heading to sort, then select it again to reverse the order. **Your average** puts the lowest (best) average first. Courses with no personal finish stay at the bottom in either direction. In **Compare course averages**, select a player’s name to sort by their average or **Starts** for their race count.
+
+For a ranking that accounts for how often you’ve played, turn off **Compare course averages** and select **Best overall**. Lower is better. Courses with fewer than five of your confirmed starts show a dash and stay at the bottom. The ranking gives your personal average across the selected scope the weight of ten extra starts on each course.
+
+For example, if your overall average is 6th, averaging 2nd over five starts scores **4.67**. Averaging 3rd over twenty starts scores **4.00** and ranks higher. **Your average** still shows the actual results.
+
+Select a course name in the table or use the dropdown under **Your course form**. The chart shows your confirmed finishes from oldest to newest, with first place at the top. Sessions run in start-time order; within each session, the chart follows your saved race order. **Last 10** zooms in on your ten most recent starts on that course. Missing a race doesn’t add a result.
+
+The colored line shows the average of five consecutive starts. After ten starts, compare the last five with the first five. As you play more, you’ll also see the change from the previous five. For example, going from an average of 7.40 to 5.20 is **2.20 places better**. The summary uses the selected statistics scope even when the chart is zoomed in.
+
+Extra spaces and cosmetic spelling differences in known course names are grouped in Statistics only. **Salty Salty Speedway** and **Salty Salty Speedway 2** are different courses. The names saved in Race history don’t change.
+
+### Pick a course with friends
+
+In **Statistics → Group picks**, select the friends you’re queuing with. You’re already included. The first suggestion is the best group score. Select a course to see your own recent form on it. The picks follow your Statistics scope.
+
+Each player gets an equal vote, even if you have hundreds more starts. The tracker adjusts each person’s average using ten starts at their own overall average, then averages those scores. Lower is better. Each pick shows the actual averages and starts underneath. You don’t have to have played together.
+
+You’ll see up to three courses with at least five confirmed starts **per person**. If none qualify, **Tentative picks** use courses everyone has played at least once. The tracker skips unknown course labels and won’t recommend a course by leaving someone out.
+
+### Correct a course name across all Mogis
+
+1. Select **Rename a course** in **Statistics** or **Settings → Migration**.
+2. Choose the exact saved name, such as `Unknown course: DK Pass`. Capitalization and spaces matter. Choosing `Unknown course` does not match longer names that start with those words.
+3. Pick a suggestion or type the replacement, then check the preview. The Teams and FFA counts include pending races. This covers **all Mogi sessions**, even when Statistics shows only one session. If any matching race should keep its name, cancel and edit individual races in **Race history** instead.
+4. Select **Rename** with the displayed race count. If the matches have changed, reopen the dialog to review them again.
+
+This changes saved history, not future captures, scores or Worldwides. Renaming to an existing title combines the names. A reverse rename would affect the original races under that title too.
+
+### Mark many sessions at once
+
+1. Open **Settings → Migration**, or click **Mark players across sessions** in Statistics. No need to load or switch folders.
+2. Choose **You**. Set a display name if you want one instead of “You”. It won’t rename anyone in race history, Standings or OBS.
+3. Type part of your in-game name, for example `avid`. This suggests **AVID** or **★ Avid** when only one name in that session contains the text. It won’t guess between two matches or replace saved or manually selected players.
+4. Review the rows. Use **Only changes and matches to review** to narrow a long list. Pick a different name manually for an alias, or **Not marked** to skip or clear a row. If a player already belongs to someone else, clear the other selection first.
+5. Click **Save selections**. Typing alone never changes your data. If another tab edited the rosters, use **Reload list** and check your choices again.
+
+### Compare with friends
+
+Choose **+ Add friend** under **Settings → Migration**. Give them a display name, search for a fragment like `happy` and select any other aliases by hand. Save, then repeat for as many friends as you like. To link new sessions later, select that same friend from **Person**. **Remove friend** clears their selections across all sessions, not the race results.
+
+**Mark friend** in Standings still works for a single folder. Link those rows to a named friend in Migration to combine them. Identically spelled names alone never link two players. **Unmark friend** clears only that session’s link. Friends are not shown on the OBS overlay.
+
+In **Statistics → Courses**, turn on **Compare course averages** to see each friend’s average finish and starts on each course. This works even if you haven’t marked yourself. Each column counts that player’s own races. Turn it off to return to room race counts and your personal results.
+
+With your own row marked, **Head-to-head** shows how often you finished ahead (**W**) or behind (**L**), the number of shared starts and both average finishes. Expand a friend’s name to see the breakdown by course. Only confirmed races you both entered count. Missing a race isn’t a loss.
+
+With multiple friends, use **Sort friends by** to rank the list by name, shared starts, win rate, **Your avg.** or **Their avg.** Select the direction button to reverse it. Inside a friend’s table, select any column heading to sort their courses and select it again to reverse. **W–L** sorts by the share of races you won, not the number of wins. Sorting one table leaves the others alone.
+
+For example, if you finish first ahead of a friend in second, then finish twelfth while a substitute takes their place, your course average is **6.50**. Your head-to-head record is **1–0** with averages of **1.00** and **2.00** because you raced together only once.
+
 ## Enter a race manually
 
 1. In **Standings**, add the twelve players. For teams, add teams and assign each player.

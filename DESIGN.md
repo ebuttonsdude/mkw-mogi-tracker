@@ -46,17 +46,18 @@ After a session, the operator imports a recording, corrects course/timing detail
 
 ## Information architecture
 
-The dashboard has seven tabs. Desktop tabs form a left navigation column; only the selected panel is visible.
+The dashboard has eight tabs for Mogi and seven for Worldwides. Desktop tabs form a left navigation column; only the selected panel is visible.
 
 | Tab | Contents |
 | --- | --- |
-| Standings | Team/player tables, assignments, colors, room progress, roster edits, and the live text-file path |
+| Standings | Team/player tables, assignments, colors, room progress, roster edits, You selection, and the live text-file path |
+| Statistics (Mogi only) | All-session, Teams, FFA and loaded-folder finishes, personal course averages and head-to-head records |
 | Capture & review | Input/source controls, capture status, session creation, pending race, and screenshot identity reviews |
 | Videos | Local-path/browser imports, progress/cancellation, and uploaded-copy cleanup |
 | Race history | Session folders, load/rename/delete, race creation/correction, evidence, penalties, Lounge links, and PNG actions |
 | Timestamps | Recording references, editable intro offsets, and TXT or DaVinci Resolve EDL download |
 | Overlays | Named sources, Lounge cards, source font, OBS dimensions, text outputs, visibility and live preview |
-| Settings | Character themes, course pictures, shared Overlay & PNG font, backups and Experimental options |
+| Settings | Character themes, course pictures, shared Overlay & PNG font, Migration (Mogi identity links), backups and Experimental options |
 
 The browser remembers the selected tab and folder expansion. Opening an editor selects Race history. History defaults to newest-created folders and supports filtering and race sorting. Each folder is a scoring session, not a container for moving races between sessions. Collapse all closes every folder in the current mode, including filtered-out folders, persists expansion state and preserves unsaved editor input.
 
@@ -74,6 +75,32 @@ Settings keeps themes and course pictures first; Overlays owns source, display, 
 - In an untouched session, the first explicit captured-roster confirmation creates editable teams from reviewed names' first Unicode characters, including symbols, numbers and Japanese characters, ignoring case. Existing or previously deleted roster records and earlier scored races disable this bootstrap. Later reviews preserve assignments.
 - Creating a session starts an empty roster/history. Loading changes the displayed session and OBS output. Other sessions remain available. Deleting the selected session creates a fresh replacement; deleting another session does not load it.
 - Drafts belong to the session in which the operator began them. A session change in another tab must not silently redirect a submission. Reject a stale session-bound write and explain how to refresh.
+
+### Mogi session statistics and You
+
+Each Mogi Teams or FFA session has a nullable `sessions.you_player_id`. The existing additive schema check leaves older sessions unset without backfilling identities. On Standings, one click sets, switches or clears the marker. `PATCH /api/session/you` requires `expected_session_id` and `player_id` (null to clear), with the usual mode guard. Only an active player from the loaded session is eligible. Archiving that player clears the marker; renaming or reassigning them keeps it. Backups and local transfers remap this reference.
+
+Highlight the marked player and current team in Standings and on all browser sources. In Teams, star the team card and the marked member when members are visible; in player layout single out just the marked player. The live selection overrides but never rewrites saved manual highlights. Clearing it restores the source’s own settings. Opt-in Discord follows the effective main highlight. PNG selection remains independent.
+
+Statistics fetches `GET /api/session/stats?scope=all` by default, or `teams` / `ffa` for all sessions in one mode. Omitting scope preserves the loaded-session report, including archived finishers. Hide Statistics and Migration in WW. Ignore late responses after scope/tab changes and reset the course comparison when the scope changes. Across sessions show only You and marked friends; count all confirmed room races per grouped course. Use each player's current-revision starts, top-three count and arithmetic mean of places, not a mean of sessions. Missing averages are null. The optional Compare course averages shows independent starts and means even without You.
+
+Course grouping is a read-only projection. Match complete catalog keys after Unicode normalization, case folding and ignoring punctuation/spacing, retaining digits. Do not use fuzzy OCR matching, remove unknown-course prefixes or edit the underlying race names. Apply the same grouping to room counts, independent starts, shared matchups and ordered personal finishes.
+
+Bulk renaming is a separate, explicit history edit in Statistics and Settings → Migration. `GET /api/mogi/courses` lists raw titles and counts from both Mogi databases, including pending races. For `PATCH /api/mogi/courses`, check the mode and recheck the selected title’s fingerprint (exact name and each matching mode, race ID, session ID and revision) inside the same write transaction as the updates. Match the source literally, validate the replacement like a manual course edit and change only `races.course`. No filter, session switch, WW edits or persistent aliases.
+
+Courses initially sort by room frequency, descending. Sort numeric values before rounding and keep missing averages last in both directions. The selected course controls a personal finish chart below the player table. Return compact `course_trends` position arrays in the same read transaction: current revisions only, ordered by session start and saved race order. Sorting the table never sorts the graph. Use first place at the top, a trailing five-start average, an optional ten-start zoom and comparisons between equal non-overlapping groups of five. No Best finish column or personal best in the dashboard; retain the API field for compatibility.
+
+Best overall is a sample-adjusted personal mean, not a measure of finish variance. For at least five confirmed personal starts on the course, show `(starts × course mean + 10 × scope mean) / (starts + 10)` alongside the raw mean. Both means use the same Statistics scope and You markers. Sort lower first, break ties by more starts and keep unranked courses last in both directions.
+
+Group picks reuse the independent course starts and scope averages for You and selected friend IDs. Give each player one equally weighted adjusted mean. Exclude unknown-course placeholders and any track missing a player. Show up to three courses with at least five starts each, using the largest minimum sample to break score ties, then course name. Only when none qualify, label the results tentative and allow one or more starts each. Selecting a suggestion changes the personal chart, not the underlying history.
+
+Head-to-head has separate sorts for the list of friends and each friend’s course table. Use shared starts, unrounded means and the operator’s win fraction for W–L. Preserve disclosure and sort state by player ID across refreshes. Reuse the Courses table controls and expose sort direction to assistive technology.
+
+Settings → Migration and the Statistics shortcut use `GET /api/mogi/profiles` on demand. One dropdown per session, active roster IDs only. Case-insensitive substring matches are reversible previews, never OCR or scoring decisions. Suggest unique available matches on unmarked, untouched rows only. Save one person at a time via `PATCH /api/mogi/profiles`, checking mode and a revision of the displayed rosters, names, profiles and markers; reject stale, repeated or conflicting assignments atomically. Never load another folder or switch modes to read or save links.
+
+Teams SQLite holds local `mogi_profiles` names keyed by stable ID (reserved `you`). Each mode retains its own You marker and optional `players.friend_profile_id` links. Attach the existing FFA database under the app lock for a consistent read or single write transaction. Pair placements within each database before pooling results. Unlinked Friend flags stay distinct by mode and player ID. Profile names and links are deliberately excluded from session transfers, overlays and public Discord output. Editing names never changes scoring identities.
+
+Standings can mark any number of other active players as friends. `PATCH /api/session/friend` takes `expected_session_id`, `player_id` and a boolean `is_friend` under the same mode guard. The flag belongs to the session roster row, defaults off, survives renames and transfers, and clears on archiving or becoming You. Do not infer friendships from names or show them in OBS. With You selected, Head-to-head shows each friend’s win/loss record from the operator’s perspective. Compare both players’ raw positions in the same current revision; a lower position wins. Both the overall record and its per-course breakdown use only shared starts. Compute both overall means from total positions divided by shared starts, not a mean of course averages. With no shared starts there is no result. A player missing a race is not charged a loss.
 
 ### Experimental YOLO confirmation
 

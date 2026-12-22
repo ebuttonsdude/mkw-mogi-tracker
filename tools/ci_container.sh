@@ -16,6 +16,8 @@ if [[ $job == checks ]]; then
   .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -v
   .venv/bin/python -m ruff check mkw_tracker tests tools
   node --check mkw_tracker/static/app.js
+  node --check mkw_tracker/static/mogi-profiles.js
+  node --check mkw_tracker/static/mogi-courses.js
   node --check mkw_tracker/static/overlay.js
   node --check mkw_tracker/static/overlay-profiles.js
   node --check mkw_tracker/static/ww.js
@@ -44,6 +46,11 @@ else
   .venv/bin/python -W error::ResourceWarning -m tests.browser_partial_review
   .venv/bin/python -W error::ResourceWarning -m tests.browser_external_vision
   .venv/bin/python -W error::ResourceWarning -m tests.browser_ffa
+  .venv/bin/python -W error::ResourceWarning -m tests.browser_mogi_profiles
+  .venv/bin/python -W error::ResourceWarning -m tests.browser_course_trends
+  .venv/bin/python -W error::ResourceWarning -m tests.browser_course_rename
+  .venv/bin/python -W error::ResourceWarning -m tests.browser_matchups
+  .venv/bin/python -W error::ResourceWarning -m tests.browser_group_picks
   .venv/bin/python -W error::ResourceWarning -m tests.browser_custom_themes
   .venv/bin/python -W error::ResourceWarning -m tests.browser_ww
   .venv/bin/python tools/build_docs.py --base-url http://127.0.0.1:1313/
