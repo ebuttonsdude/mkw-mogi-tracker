@@ -120,6 +120,14 @@ The colored line shows the average of five consecutive starts. After ten starts,
 
 Extra spaces and cosmetic spelling differences in known course names are grouped in Statistics only. **Salty Salty Speedway** and **Salty Salty Speedway 2** are different courses. The names saved in Race history don’t change.
 
+### Pick a course with friends
+
+In **Statistics → Group picks**, select the friends you’re queuing with. You’re already included. The first suggestion is the best group score. Select a course to see your own recent form on it. The picks follow your Statistics scope.
+
+Each player gets an equal vote, even if you have hundreds more starts. The tracker adjusts each person’s average using ten starts at their own overall average, then averages those scores. Lower is better. Each pick shows the actual averages and starts underneath. You don’t have to have played together.
+
+You’ll see up to three courses with at least five confirmed starts **per person**. If none qualify, **Tentative picks** use courses everyone has played at least once. The tracker skips unknown course labels and won’t recommend a course by leaving someone out.
+
 ### Correct a course name across all Mogis
 
 1. Select **Rename a course** in **Statistics** or **Settings → Migration**.
@@ -146,6 +154,8 @@ Choose **+ Add friend** under **Settings → Migration**. Give them a display na
 In **Statistics → Courses**, turn on **Compare course averages** to see each friend’s average finish and starts on each course. This works even if you haven’t marked yourself. Each column counts that player’s own races. Turn it off to return to room race counts and your personal results.
 
 With your own row marked, **Head-to-head** shows how often you finished ahead (**W**) or behind (**L**), the number of shared starts and both average finishes. Expand a friend’s name to see the breakdown by course. Only confirmed races you both entered count. Missing a race isn’t a loss.
+
+With multiple friends, use **Sort friends by** to rank the list by name, shared starts, win rate, **Your avg.** or **Their avg.** Select the direction button to reverse it. Inside a friend’s table, select any column heading to sort their courses and select it again to reverse. **W–L** sorts by the share of races you won, not the number of wins. Sorting one table leaves the others alone.
 
 For example, if you finish first ahead of a friend in second, then finish twelfth while a substitute takes their place, your course average is **6.50**. Your head-to-head record is **1–0** with averages of **1.00** and **2.00** because you raced together only once.
 

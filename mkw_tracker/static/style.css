@@ -15,21 +15,36 @@ tr.is-you { background: color-mix(in srgb, var(--teal) 15%, var(--panel)); outli
 #rename-preview:not(:empty) { padding: 12px; background: var(--input); border-radius: 8px; white-space: pre-wrap; }
 #rename-preview strong { display: block; margin-bottom: 4px; color: var(--teal); }
 #rename-status { color: var(--red); }
-#stats-courses { max-height: max(34rem, 70vh); }
-#stats-courses th { position: sticky; top: 0; z-index: 1; background: var(--panel); padding-block: 4px; }
-#stats-courses button { display: block; width: 100%; color: inherit; text-align: inherit; background: transparent; border: 0; padding: 4px 0; font-size: inherit; overflow-wrap: anywhere; }
-#stats-courses button:hover, #stats-courses button:focus-visible { text-decoration: underline; }
-#stats-courses button:focus-visible { outline-offset: 1px; }
-#stats-courses th button { min-height: 32px; }
-#stats-courses th button::after { content: ""; display: inline-block; margin: 0 3px 2px 6px; width: .42em; height: .42em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .5; }
-#stats-courses th [data-direction] { color: var(--teal); }
-#stats-courses th [data-direction]::after { opacity: 1; }
-#stats-courses th [data-direction=ascending]::after { transform: rotate(225deg); margin-bottom: 0; }
+#stats-courses, #friend-matchups .table-wrap { max-height: max(34rem, 70vh); }
+#matchup-controls { margin: 0 0 12px; }
+#matchup-controls label { flex: 0 1 16rem; }
+.sortable-courses th { position: sticky; top: 0; z-index: 1; background: var(--panel); padding-block: 4px; }
+.sortable-courses button { display: block; width: 100%; color: inherit; text-align: inherit; background: transparent; border: 0; padding: 4px 0; font-size: inherit; overflow-wrap: anywhere; }
+.sortable-courses button:hover, .sortable-courses button:focus-visible { text-decoration: underline; }
+.sortable-courses button:focus-visible { outline-offset: 1px; }
+.sortable-courses th button { min-height: 32px; }
+.sortable-courses th button::after { content: ""; display: inline-block; margin: 0 3px 2px 6px; width: .42em; height: .42em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .5; }
+.sortable-courses th [data-direction] { color: var(--teal); }
+.sortable-courses th [data-direction]::after { opacity: 1; }
+.sortable-courses th [data-direction=ascending]::after { transform: rotate(225deg); margin-bottom: 0; }
 #stats-courses tbody tr:has([aria-pressed=true]) { background: color-mix(in srgb, var(--teal) 12%, var(--panel)); box-shadow: inset 3px 0 var(--teal); }
 #stats-courses td:first-child { padding-block: 4px; }
 #stats-courses td button { font-weight: 550; }
-#course-trend { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px; }
-#course-trend h3 { margin: 0 0 12px; }
+#group-picks, #course-trend { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px; }
+#group-picks h3, #course-trend h3 { margin: 0 0 12px; }
+#group-picks p { margin: 8px 0; font-size: .9rem; }
+#group-friends { display: flex; flex-wrap: wrap; gap: 8px; max-height: 12rem; overflow: auto; }
+#group-friends label { min-width: 0; overflow-wrap: anywhere; cursor: pointer; padding: 4px 12px 4px 6px; border-radius: 8px; border: 1px solid var(--line); }
+#group-friends input { flex: none; }
+#group-friends label:has(:checked) { border-color: var(--teal); background: var(--input); }
+#group-results .pick-heading { margin-top: 16px; font-weight: 650; }
+#group-results ol { list-style-position: inside; padding: 0; margin: 0; }
+#group-results li { background: var(--input); padding: 4px 12px 10px; margin-bottom: 6px; border-radius: 8px; overflow-wrap: anywhere; }
+#group-results li:first-child { box-shadow: inset 3px 0 var(--teal); }
+#group-results button { padding: 0; max-width: calc(100% - 6rem); text-align: left; background: none; color: var(--text); overflow-wrap: anywhere; }
+#group-results button:hover, #group-results button:focus-visible { text-decoration: underline; }
+#group-results strong { float: right; line-height: 42px; color: var(--teal); }
+#group-results small { display: block; clear: both; }
 .trend-controls { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; }
 .trend-controls label { min-width: 0; }
 .trend-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-block: 16px; }
@@ -54,7 +69,7 @@ summary .matchup-record { float: right; color: var(--amber); margin-left: 8px; }
 #overlay-you, #stats-title, #session-stats td:first-child { overflow-wrap: anywhere; }
 #session-stats td:first-child { min-width: 6rem; }
 #stats-courses .course-title { min-width: 0; flex-wrap: wrap; }
-#stats-courses th { overflow-wrap: anywhere; }
+.sortable-courses th { overflow-wrap: anywhere; }
 #stats-courses small { white-space: nowrap; font-weight: 400; }
 #compare-control { margin-bottom: 8px; }
 #stats-tables { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px; }

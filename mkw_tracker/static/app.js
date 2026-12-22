@@ -894,6 +894,16 @@ function renderSessionStats(stats) {
   if (marked) renderMatchups(stats.friends, friends);
 }
 let matchupSignature = '';
+// Per-friend course-table sorts survive refreshed results; the summary sort is global.
+const matchupSorts = new Map();
+const matchupSummary = {key: 'name', direction: 1};
+
+function matchupSummaryValue(friend) {
+  const key = matchupSummary.key;
+  if (key !== 'name' && !friend.race_count) return null;
+  return key === 'rate' ? friend.wins / friend.race_count : friend[key];
+}
+
 function renderMatchups(friends, labels) {
   const list = $('friend-matchups');
   // Leave open comparisons and keyboard focus alone on unchanged polls.
@@ -901,12 +911,35 @@ function renderMatchups(friends, labels) {
   if (matchupSignature === signature) return;
   matchupSignature = signature;
   $('matchup-help').textContent = friends.length
-    ? 'Only races you both finished count. A win means you finished ahead of your friend.'
+    ? 'Only races you both finished count. A win means you finished ahead of your friend. '
+      + 'The W–L column sorts by win rate.'
     : 'Use “Mark friend” in Standings to compare finishes by course.';
+  $('matchup-controls').hidden = friends.length < 2;
+  const reverse = $('matchup-reverse');
+  function orderFriends() {
+    reverse.textContent = matchupSummary.direction === 1 ? 'Ascending' : 'Descending';
+    items.sort(({friend: a}, {friend: b}) => {
+      const left = matchupSummaryValue(a), right = matchupSummaryValue(b);
+      // Friends without shared races stay last in both directions for numeric sorts.
+      if ((left == null) !== (right == null)) return left == null ? 1 : -1;
+      const diff = typeof left === 'string' ? left.localeCompare(right) : left - right;
+      return matchupSummary.direction * diff || a.name.localeCompare(b.name) || a.player_id.localeCompare(b.player_id);
+    });
+    list.replaceChildren(...items.map(item => item.node));
+  }
+  $('matchup-sort').onchange = event => {
+    matchupSummary.key = event.target.value;
+    matchupSummary.direction = ['race_count', 'rate'].includes(matchupSummary.key) ? -1 : 1;
+    orderFriends();
+  };
+  reverse.onclick = () => {
+    matchupSummary.direction *= -1;
+    orderFriends();
+  };
   const expanded = new Map(Array.from(list.children, node => [node.dataset.player, node.open]));
-  list.replaceChildren(...friends.map((friend, index) => {
+  const items = friends.map((friend, index) => {
     const label = labels.get(friend.player_id);
-    if (!friend.race_count) return el('p', `${label} · No confirmed races together yet.`, 'muted');
+    if (!friend.race_count) return {friend, node: el('p', `${label} · No confirmed races together yet.`, 'muted')};
     const details = el('details');
     details.dataset.player = friend.player_id;
     details.open = expanded.get(friend.player_id) ?? index === 0;
@@ -914,21 +947,34 @@ function renderMatchups(friends, labels) {
     summary.append(el('span', `${friend.wins} W · ${friend.losses} L`, 'matchup-record'),
       el('span', `${startCount(friend.race_count, true)} · You: ${average(friend.your_average_finish)} · Them: ${average(friend.friend_average_finish)}`, 'matchup-means muted'));
     details.append(summary);
-    const [matchups, body] = table(['Course', 'Races', 'W–L', 'Your avg.', 'Their avg.']);
-    for (const course of friend.courses) {
+    const sort = matchupSorts.get(friend.player_id) ?? {key: 'races', direction: -1};
+    matchupSorts.set(friend.player_id, sort);
+    const columns = [
+      {key: 'course', label: 'Course', get: course => course.course},
+      {key: 'races', label: 'Races', get: course => course.race_count, count: true},
+      {key: 'rate', label: 'W–L', count: true, title: 'Win rate: wins divided by shared starts',
+       get: course => course.race_count ? course.wins / course.race_count : null},
+      {key: 'your_average_finish', label: 'Your avg.', get: course => course.your_average_finish},
+      {key: 'friend_average_finish', label: 'Their avg.', get: course => course.friend_average_finish}
+    ];
+    const rows = friend.courses.map(course => {
       const row = el('tr');
       cell(row, course.course);
       cell(row, course.race_count);
-      cell(row, `${course.wins}–${course.losses}`, 'matchup-record');
+      cell(row, `${course.wins}–${course.losses}`, 'matchup-record').title =
+        `${Math.round(course.wins / course.race_count * 100)}% win rate`;
       cell(row, course.your_average_finish.toFixed(2), 'your-average');
       cell(row, course.friend_average_finish.toFixed(2));
-      body.append(row);
-    }
+      return {course, row};
+    });
+    const [matchups] = table(columns.map(column => column.label));
+    MogiCourses.sortTable(matchups, columns, rows, sort);
     const wrap = el('div', undefined, 'table-wrap');
     wrap.append(matchups);
     details.append(wrap);
-    return details;
-  }));
+    return {friend, node: details};
+  });
+  orderFriends();
 }
 function markYou(row, name, label = 'You') {
   row.classList.add('is-you');

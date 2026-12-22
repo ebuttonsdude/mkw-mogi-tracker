@@ -2,14 +2,90 @@
 
 // Course order is a display preference. The chart always follows saved race order.
 window.MogiCourses = (() => {
-  let sortKey = 'races', direction = -1, signature = '', chartRange = 'all';
+  const courseSort = {key: 'races', direction: -1};
+  let signature = '', chartRange = 'all';
   const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-  function bestOverall(course, baseline) {
-    const starts = course.your_race_count;
-    if (starts < 5 || !Number.isFinite(baseline)) return null;
-    // Ten starts at the operator's own average keep small samples conservative.
-    return (course.your_average_finish * starts + 10 * baseline) / (starts + 10);
+  // Ten starts at each player's own average keep small samples conservative.
+  function adjustedFinish(starts, finish, baseline) {
+    return (finish * starts + 10 * baseline) / (starts + 10);
+  }
+
+  function groupPicks(stats, selected) {
+    const averages = new Map(stats.players.map(p => [p.player_id, p.average_finish]));
+    const baselines = [stats.you_player_id, ...selected].map(id => averages.get(id));
+    const picks = [];
+    for (const course of stats.courses) {
+      if (!course.your_race_count || /^unknown course\b/i.test(course.course)) continue;
+      const results = [{race_count: course.your_race_count, average_finish: course.your_average_finish},
+        ...selected.map(id => course.friend_finishes[id])];
+      // Use independent starts, not just the races everyone played together.
+      if (results.some(result => !result?.race_count)) continue;
+      const scores = results.map((r, i) => adjustedFinish(r.race_count, r.average_finish, baselines[i]));
+      const minimum = Math.min(...results.map(result => result.race_count));
+      picks.push({name: course.course, results, minimum, score: mean(scores)});
+    }
+    const established = picks.filter(pick => pick.minimum >= 5);
+    return (established.length ? established : picks)
+      .sort((a, b) => a.score - b.score || b.minimum - a.minimum || a.name.localeCompare(b.name))
+      .slice(0, 3);
+  }
+
+  function renderGroup(stats, friends, scope) {
+    const choices = $('group-friends'), output = $('group-results');
+    const panel = $('group-picks');
+    panel.hidden = !stats.you_player_id || !friends.size;
+    const checked = () => Array.from(choices.querySelectorAll(':checked'), input => input.value);
+    const previous = checked();
+    // Never silently substitute a smaller party after someone is unmarked.
+    const keep = choices.dataset.scope === scope && previous.every(id => friends.has(id));
+    choices.dataset.scope = scope;
+    choices.replaceChildren();
+    output.replaceChildren();
+    if (panel.hidden) return;
+    for (const [id, name] of friends) {
+      const label = el('label', undefined, 'checkbox-label');
+      const input = el('input');
+      input.type = 'checkbox';
+      input.value = id;
+      input.checked = keep && previous.includes(id);
+      label.append(input, name);
+      choices.append(label);
+    }
+    function update() {
+      const selected = checked();
+      output.replaceChildren();
+      if (!selected.length) return;
+      const picks = groupPicks(stats, selected);
+      if (!picks.length) {
+        output.append(el('p', 'No named course has confirmed starts for everyone in this group.', 'muted'));
+        return;
+      }
+      const labels = ['You', ...selected.map(id => friends.get(id))];
+      const tentative = picks[0].minimum < 5;
+      output.append(el('p', tentative ? 'Tentative picks · No course has 5 starts each yet.' :
+        'Top picks · At least 5 starts each.', 'pick-heading'));
+      const list = el('ol');
+      for (const {name, score, results} of picks) {
+        const item = el('li');
+        const link = el('button', name);
+        link.type = 'button';
+        link.onclick = () => selectCourse(stats, name);
+        item.append(link, el('strong', average(score)),
+          el('small', results.map((r, i) =>
+            `${labels[i]}: ${average(r.average_finish)} (${startCount(r.race_count)})`).join(' · '), 'muted'));
+        list.append(item);
+      }
+      output.append(list, el('p', 'Lower is better. Each player counts equally, using their own starts and the Best overall adjustment.', 'muted'));
+    }
+    choices.onchange = update;
+    update();
+  }
+
+  function selectCourse(stats, name) {
+    $('trend-course').value = name;
+    showTrend(stats);
+    if (matchMedia('(max-width:1100px)').matches) $('course-trend').scrollIntoView({block: 'nearest'});
   }
 
   function graph(history, offset) {
@@ -89,10 +165,62 @@ window.MogiCourses = (() => {
     detail.append(el('p', `Latest finishes, oldest first: ${recent.join(' · ')}`, 'muted'));
   }
 
+  // Keep sorting local to each table, even when several friends are expanded.
+  function sortTable(grid, columns, rows, sort) {
+    grid.classList.add('sortable-courses');
+    const body = grid.tBodies[0];
+    const controls = new Map();
+    function control(th, label, key, get, count) {
+      const btn = el('button', label);
+      btn.type = 'button';
+      if (th.firstChild) btn.setAttribute('aria-label', th.textContent + ' starts');
+      btn.onclick = () => {
+        sort.direction = key === sort.key ? -sort.direction : count ? -1 : 1;
+        sort.key = key;
+        order();
+        grid.parentElement.scrollTop = 0;
+      };
+      th.append(btn);
+      controls.set(key, {get, btn, th});
+    }
+    columns.forEach((col, index) => {
+      const th = grid.tHead.rows[0].cells[index];
+      th.replaceChildren();
+      if (col.title) th.title = col.title;
+      control(th, col.label, col.key, col.get, col.count);
+      if (col.starts) control(th, 'Starts', 'starts:' + col.key, col.starts, true);
+    });
+    function order() {
+      for (const {btn, th} of controls.values()) {
+        th.removeAttribute('aria-sort');
+        btn.removeAttribute('data-direction');
+      }
+      const {get, btn, th} = controls.get(sort.key);
+      th.setAttribute('aria-sort', sort.direction === 1 ? 'ascending' : 'descending');
+      btn.dataset.direction = th.getAttribute('aria-sort');
+      rows.sort(({course: a}, {course: b}) => {
+        const left = get(a), right = get(b);
+        // Missing averages stay last in either direction; zero starts is a real count.
+        if ((left == null) !== (right == null)) return left == null ? 1 : -1;
+        const diff = typeof left === 'string' ? left.localeCompare(right) : left - right;
+        const tie = sort.key === 'best' ? b.your_race_count - a.your_race_count : 0;
+        return sort.direction * diff || tie || a.course.localeCompare(b.course);
+      });
+      body.replaceChildren(...rows.map(item => item.row));
+    }
+    if (!controls.has(sort.key)) {
+      sort.key = controls.has('races') ? 'races' : columns[1].key;
+      sort.direction = controls.has('races') ? -1 : 1;
+    }
+    order();
+  }
+
   function render(stats, friends, compare) {
     const marked = stats.you_player_id != null;
-    const next = JSON.stringify([marked, stats.courses, stats.course_trends, [...friends], compare]);
+    const scope = $('session-stats').dataset.scope;
+    const next = JSON.stringify([scope, stats.you_player_id, stats.courses, stats.course_trends, [...friends], compare]);
     if (next === signature) return; // Keep keyboard focus and scroll position across polls.
+    renderGroup(stats, friends, scope);
     $('compare-help').hidden = !compare;
     $('best-overall-help').hidden = !marked || compare;
     $('course-trend').hidden = !marked;
@@ -123,29 +251,10 @@ window.MogiCourses = (() => {
       columns.push({key: 'races', label: 'Room races', get: c => c.race_count, count: true});
       if (marked) columns.push({key: 'starts:avg', label: 'Your starts', get: starts, count: true},
         {key: 'avg', label: 'Your average', get: mine},
-        {key: 'best', label: 'Best overall', get: c => bestOverall(c, stats.your_average_finish)});
+        {key: 'best', label: 'Best overall', get: c => c.your_race_count < 5 ? null :
+          adjustedFinish(c.your_race_count, c.your_average_finish, stats.your_average_finish)});
     }
-    const [grid, body] = table(columns.map(col => col.label));
-    const controls = new Map();
-    function control(th, label, key, get, count) {
-      const btn = el('button', label);
-      btn.type = 'button';
-      if (th.firstChild) btn.setAttribute('aria-label', th.textContent + ' starts');
-      btn.onclick = () => {
-        direction = key === sortKey ? -direction : count ? -1 : 1;
-        sortKey = key;
-        order();
-        $('stats-courses').scrollTop = 0;
-      };
-      th.append(btn);
-      controls.set(key, {get, btn, th});
-    }
-    columns.forEach((col, index) => {
-      const th = grid.tHead.rows[0].cells[index];
-      th.replaceChildren();
-      control(th, col.label, col.key, col.get, col.count);
-      if (col.starts) control(th, 'Starts', 'starts:' + col.key, col.starts, true);
-    });
+    const [grid] = table(columns.map(col => col.label));
     const rows = stats.courses.map(course => {
       const row = el('tr');
       const title = courseTitle(course);
@@ -154,11 +263,7 @@ window.MogiCourses = (() => {
         btn.type = 'button';
         btn.value = course.course;
         btn.append(title);
-        btn.onclick = () => {
-          picker.value = course.course;
-          showTrend(stats);
-          if (matchMedia('(max-width:1100px)').matches) $('course-trend').scrollIntoView({block: 'nearest'});
-        };
+        btn.onclick = () => selectCourse(stats, course.course);
         cell(row, btn);
       } else cell(row, title);
       for (const col of columns.slice(1)) {
@@ -169,29 +274,7 @@ window.MogiCourses = (() => {
       }
       return {course, row};
     });
-    function order() {
-      for (const {btn, th} of controls.values()) {
-        th.removeAttribute('aria-sort');
-        btn.removeAttribute('data-direction');
-      }
-      const {get, btn, th} = controls.get(sortKey);
-      th.setAttribute('aria-sort', direction === 1 ? 'ascending' : 'descending');
-      btn.dataset.direction = th.getAttribute('aria-sort');
-      rows.sort(({course: a}, {course: b}) => {
-        const left = get(a), right = get(b);
-        // Missing averages stay last in either direction; zero starts is a real count.
-        if ((left == null) !== (right == null)) return left == null ? 1 : -1;
-        const diff = typeof left === 'string' ? left.localeCompare(right) : left - right;
-        const tie = sortKey === 'best' ? b.your_race_count - a.your_race_count : 0;
-        return direction * diff || tie || a.course.localeCompare(b.course);
-      });
-      body.replaceChildren(...rows.map(item => item.row));
-    }
-    if (!controls.has(sortKey)) {
-      sortKey = compare ? columns[1].key : 'races';
-      direction = compare ? 1 : -1;
-    }
-    order();
+    sortTable(grid, columns, rows, courseSort);
     $('stats-courses').replaceChildren(grid);
     if (marked) showTrend(stats);
     signature = next;
@@ -282,5 +365,5 @@ window.MogiCourses = (() => {
     $('stats-rename').onclick = $('migration-rename').onclick = open;
   }
 
-  return {render, setupRename};
+  return {render, setupRename, sortTable};
 })();

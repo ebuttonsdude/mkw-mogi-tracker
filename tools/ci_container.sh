@@ -49,6 +49,8 @@ else
   .venv/bin/python -W error::ResourceWarning -m tests.browser_mogi_profiles
   .venv/bin/python -W error::ResourceWarning -m tests.browser_course_trends
   .venv/bin/python -W error::ResourceWarning -m tests.browser_course_rename
+  .venv/bin/python -W error::ResourceWarning -m tests.browser_matchups
+  .venv/bin/python -W error::ResourceWarning -m tests.browser_group_picks
   .venv/bin/python -W error::ResourceWarning -m tests.browser_custom_themes
   .venv/bin/python -W error::ResourceWarning -m tests.browser_ww
   .venv/bin/python tools/build_docs.py --base-url http://127.0.0.1:1313/

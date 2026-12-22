@@ -26,6 +26,12 @@
 <p id="stats-you"></p>
 <div id="stats-tables" hidden>
 <div><h3 id="stats-player-title">You and friends</h3><div class="table-wrap" id="stats-players"></div>
+<section id="group-picks" hidden>
+<h3>Group picks</h3>
+<p id="group-help" class="muted">You’re included. Select the friends you’re queuing with.</p>
+<div id="group-friends" role="group" aria-label="Friends in your queue" aria-describedby="group-help"></div>
+<div id="group-results" role="status"></div>
+</section>
 <section id="course-trend" hidden>
 <h3>Your course form</h3>
 <div class="trend-controls">
@@ -43,6 +49,13 @@
 <section id="stats-matchups" hidden>
 <h3>Head-to-head</h3>
 <p id="matchup-help" class="muted"></p>
+<div class="inline" id="matchup-controls" hidden>
+<label>Sort friends by<select id="matchup-sort">
+<option value="name">Name</option><option value="race_count">Shared starts</option>
+<option value="rate">Win rate</option><option value="your_average_finish">Your avg.</option>
+<option value="friend_average_finish">Their avg.</option></select></label>
+<button type="button" class="secondary" id="matchup-reverse">Ascending</button>
+</div>
 <div id="friend-matchups"></div>
 </section>
 </div>

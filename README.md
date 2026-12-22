@@ -174,7 +174,9 @@ Use **Rename a course** in **Statistics** or **Settings → Migration** to fix a
 
 In **Settings → Migration**, choose **You** or **+ Add friend**, enter a display name and type part of a player name. Review the suggested dropdowns and **Save selections**. Repeat for each friend. Different aliases can belong to the same person without changing any race names.
 
-In **Statistics**, turn on **Compare course averages** for each person’s own starts. **Head-to-head** shows wins, losses and both averages only for races you played together.
+Queuing with friends? In **Statistics → Group picks**, select one or more friends. The tracker suggests up to three courses using everyone’s own confirmed finishes, with equal weight per person. Turn on **Compare course averages** to see all courses side by side.
+
+**Head-to-head** counts only races you finished together. Sort friends by either average, shared starts, win rate or name. Expand a friend and select a column heading to sort their courses independently.
 
 In **Timestamps**, choose the recording by session folder, select **Plain text (.txt)** or **DaVinci Resolve markers (.edl)**, then click **Download Timestamps**. The EDL is for an exact **60 fps** timeline starting at **01:00:00:00**, not a 59.94 fps timeline. [Timestamp export and Resolve import instructions](https://ebuttonsdude.github.io/mkw-mogi-tracker/user-guide/#share-your-results).
 
