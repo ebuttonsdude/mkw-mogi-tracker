@@ -89,7 +89,7 @@ def main():
                 expect(page.locator('#stats-you')).to_contain_text('2.00 · 3 starts')
                 expect(page.locator('#friend-matchups summary').first).to_contain_text('1 W · 2 L')
                 page.locator('#compare-courses').check()
-                expect(page.locator('#stats-courses th')).to_have_text(['Course', 'You', 'Happy', 'Samuel'])
+                expect(page.locator('#stats-courses th button:first-child')).to_have_text(['Course', 'You', 'Happy', 'Samuel'])
                 expect(page.locator('#stats-courses small')).to_have_text(['3 starts', '3 starts', '2 starts'])
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 scope = page.locator('#mogi-stats-scope')

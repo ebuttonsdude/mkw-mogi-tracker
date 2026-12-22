@@ -932,7 +932,8 @@ def make_server(app, port=8765, host="127.0.0.1"):
                         app.overlay_profiles.get(path.rsplit('/', 1)[1])
                     self._send(200, (STATIC / 'overlay.html').read_bytes(), 'text/html; charset=utf-8', frameable=True)
                 elif path in {"/", "/license", "/overlay", "/overlay.js", "/overlay.css", "/static/app.js", "/static/style.css",
-                              "/static/ww.js", "/static/mogi-profiles.js", "/static/fonts.js", "/static/favicon.js", "/static/overlay-profiles.js"}:
+                              "/static/ww.js", "/static/mogi-profiles.js", "/static/mogi-courses.js",
+                              "/static/fonts.js", "/static/favicon.js", "/static/overlay-profiles.js"}:
                     name = {"/": "index.html", "/license": "legal.html", "/overlay": "overlay.html"}.get(path, path.rsplit("/", 1)[1])
                     target = STATIC / name
                     content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"

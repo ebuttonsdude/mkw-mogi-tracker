@@ -6,7 +6,37 @@
 tr.is-you { background: color-mix(in srgb, var(--teal) 15%, var(--panel)); outline: 2px solid var(--teal); outline-offset: -2px; }
 .you-badge, .friend-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 12px; background: var(--teal); color: var(--accent-text); font-size: .8rem; font-weight: 700; white-space: nowrap; }
 .friend-badge { background: var(--input); color: var(--amber); }
-#stats-matchups { margin-top: 24px; }
+#stats-matchups { grid-column: 1 / -1; min-width: 0; }
+#stats-courses { max-height: max(34rem, 70vh); }
+#stats-courses th { position: sticky; top: 0; z-index: 1; background: var(--panel); padding-block: 4px; }
+#stats-courses button { display: block; width: 100%; color: inherit; text-align: inherit; background: transparent; border: 0; padding: 4px 0; font-size: inherit; overflow-wrap: anywhere; }
+#stats-courses button:hover, #stats-courses button:focus-visible { text-decoration: underline; }
+#stats-courses button:focus-visible { outline-offset: 1px; }
+#stats-courses th button { min-height: 32px; }
+#stats-courses th button::after { content: ""; display: inline-block; margin: 0 3px 2px 6px; width: .42em; height: .42em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .5; }
+#stats-courses th [data-direction] { color: var(--teal); }
+#stats-courses th [data-direction]::after { opacity: 1; }
+#stats-courses th [data-direction=ascending]::after { transform: rotate(225deg); margin-bottom: 0; }
+#stats-courses tbody tr:has([aria-pressed=true]) { background: color-mix(in srgb, var(--teal) 12%, var(--panel)); box-shadow: inset 3px 0 var(--teal); }
+#stats-courses td:first-child { padding-block: 4px; }
+#stats-courses td button { font-weight: 550; }
+#course-trend { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px; }
+#course-trend h3 { margin: 0 0 12px; }
+.trend-controls { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; }
+.trend-controls label { min-width: 0; }
+.trend-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-block: 16px; }
+.trend-metrics strong { display: block; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.trend-metrics span, .trend-legend, #trend-detail p { font-size: .9rem; }
+#trend-detail p { margin-block: 6px; }
+#trend-detail svg { display: block; width: 100%; max-height: 280px; }
+#trend-detail svg text { fill: var(--muted); font-size: 14px; }
+#trend-detail polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.trend-raw { stroke: var(--muted); stroke-width: 1.5; opacity: .65; }
+.trend-mean { stroke: var(--teal); stroke-width: 3; }
+#trend-detail circle { fill: var(--text); }
+.trend-legend { display: flex; justify-content: center; gap: 16px; margin: 6px 0 16px; }
+.trend-legend span::before { content: ""; display: inline-block; width: 1rem; border-top: 2px solid var(--muted); vertical-align: middle; margin-right: 6px; }
+.trend-legend span + span::before { border-color: var(--teal); border-width: 3px; }
 #friend-matchups details { border-top: 1px solid var(--line); }
 #friend-matchups summary { padding: 12px 0; font-weight: 700; cursor: pointer; overflow-wrap: anywhere; }
 .matchup-means { display: block; clear: right; margin-top: 4px; font-size: .9rem; font-weight: 500; }
@@ -19,7 +49,7 @@ summary .matchup-record { float: right; color: var(--amber); margin-left: 8px; }
 #stats-courses th { overflow-wrap: anywhere; }
 #stats-courses small { white-space: nowrap; font-weight: 400; }
 #compare-control { margin-bottom: 8px; }
-#stats-tables { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; }
+#stats-tables { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px; }
 #stats-tables > div { min-width: 0; }
 #stats-tables :is(td, th):not(:first-child) { text-align: right; }
 #stats-you, .your-average { font-weight: 700; color: var(--teal); font-variant-numeric: tabular-nums; }

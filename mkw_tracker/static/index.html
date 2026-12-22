@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MKW-Mogi-Tracker</title><link id="theme-favicon" rel="icon" href="/favicon.ico"><script src="/static/favicon.js" defer></script>
-<link rel="stylesheet" href="/static/style.css"><script src="/static/fonts.js" defer></script><script src="/static/ww.js" defer></script><script src="/static/overlay-profiles.js" defer></script><script src="/static/app.js" defer></script><script src="/static/mogi-profiles.js" defer></script>
+<link rel="stylesheet" href="/static/style.css"><script src="/static/fonts.js" defer></script><script src="/static/ww.js" defer></script><script src="/static/overlay-profiles.js" defer></script><script src="/static/mogi-courses.js" defer></script><script src="/static/app.js" defer></script><script src="/static/mogi-profiles.js" defer></script>
 </head>
 <body>
 <header><div class="header-brand"><img id="character-portrait" class="character-portrait" alt="" hidden><div><p class="eyebrow">MKW-Mogi-Tracker</p><h1>Race tracker</h1><p id="product-description">Placement-based scores · Recording chapters</p></div></div><div class="header-actions"><a id="license-source" href="/license">License &amp; source</a><div class="tracker-mode-field"><label for="tracker-mode">Tracker mode</label><select id="tracker-mode" disabled><option value="mogi">Mogi Teams</option><option value="ffa">Mogi FFA</option><option value="ww">Worldwides (WW)</option></select><button type="button" id="blocked-tracker-mode" class="secondary" hidden></button></div><div id="mode-switch-warning" role="alert" hidden></div><span id="mode" class="badge">Loading</span><span id="yolo-active" class="badge" role="status" hidden>YOLO active · automatic Mogi scoring</span><label class="auto-refresh"><input id="auto-refresh" type="checkbox" checked> Auto refresh</label><button id="refresh" type="button">Refresh</button></div></header>
@@ -24,16 +24,24 @@
 <p id="stats-summary" class="muted" role="status">Loading statistics…</p>
 <p id="stats-you"></p>
 <div id="stats-tables" hidden>
-<div><h3 id="stats-player-title">You and friends</h3><div class="table-wrap" id="stats-players"></div></div>
+<div><h3 id="stats-player-title">You and friends</h3><div class="table-wrap" id="stats-players"></div>
+<section id="course-trend" hidden>
+<h3>Your course form</h3>
+<div class="trend-controls">
+<label>Course<select id="trend-course"></select></label>
+<label>Chart range<select id="trend-range"><option value="all">All starts</option><option value="10">Last 10</option></select></label>
+</div>
+<div id="trend-detail"></div>
+</section></div>
 <div><h3>Courses</h3>
 <label class="checkbox-label" id="compare-control" hidden><input type="checkbox" id="compare-courses" aria-controls="stats-courses">Compare course averages</label>
-<p class="muted" id="compare-help" hidden>Each average uses that player’s own starts, including races you didn’t play together.</p>
-<div class="table-wrap" id="stats-courses"></div>
+<p class="muted" id="compare-help" hidden>Each average uses that player’s own starts. Select a name to sort by average, or Starts to sort by count.</p>
+<div class="table-wrap" id="stats-courses"></div></div>
 <section id="stats-matchups" hidden>
 <h3>Head-to-head</h3>
 <p id="matchup-help" class="muted"></p>
 <div id="friend-matchups"></div>
-</section></div>
+</section>
 </div>
 </section>
 <section class="panel ww-only" id="ww-section"><h2>Worldwides session</h2><p class="muted">Tracks the highlighted local player. Clear results update automatically; unknown values stay unknown.</p><form id="ww-player" class="inline"><label>Player display name<input name="name" maxlength="120" required></label><button>Save player name</button></form><div id="ww-metrics" class="ww-metrics"></div><div id="ww-graph"></div><p id="ww-summary" class="muted"></p><h3>Course statistics</h3><label>Statistics scope<select id="ww-stats-scope"><option value="session">Current session</option><option value="all">All WW sessions</option></select></label><p class="muted">Ranked by mean finishing position, best first. Unknown VR changes do not count as zero.</p><div id="ww-courses" class="table-wrap"></div></section>

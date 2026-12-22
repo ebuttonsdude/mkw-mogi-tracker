@@ -144,7 +144,7 @@ def main():
                 expect(page.locator('#players .friend-badge')).to_have_count(1)
                 page.locator('#tab-statistics').click()
                 page.locator('#mogi-stats-scope').select_option('session')
-                expect(page.locator('#stats-you')).to_have_text('Your average finish: 2.00 · 1 start · Best: 2 · 1 podium')
+                expect(page.locator('#stats-you')).to_have_text('Your average finish: 2.00 · 1 start · 1 podium')
                 expect(page.locator('#stats-players .is-you')).to_contain_text('Élodie')
                 expect(page.locator('#friend-matchups tbody td')).to_have_text(['Rainbow Road', '1', '0–1', '2.00', '1.00'])
                 page.locator('#tab-standings').click()

@@ -12,6 +12,8 @@ import sqlite3
 from uuid import uuid4
 
 from .track_icons import icon_url
+from .courses import stats_course
+from .mogi_stats import course_trends
 
 _UNSET = object()
 _RACE_SELECT = """SELECT r.*, r.rowid AS entry_order, first.rowid AS confirmed_order
@@ -114,6 +116,7 @@ class TrackerStore:
             if not self._rows("SELECT * FROM current_session"):
                 session_id = self._new_session()
                 self._write("INSERT INTO current_session VALUES (1, ?)", (session_id,))
+        self._db.create_function("mkw_canonical_course", 1, stats_course, deterministic=True)
 
     def _migrate_history(self):
         """Upgrade existing databases without replacing identities or results."""
@@ -820,29 +823,32 @@ class TrackerStore:
                 WHERE r.session_id=? AND r.revision>0
                 GROUP BY p.player_id ORDER BY average_finish, players.name, p.player_id""", (session["id"],))
             courses = self._rows("""
-                SELECT r.course, COUNT(*) AS race_count, COUNT(p.position) AS your_race_count,
+                SELECT mkw_canonical_course(r.course) AS course, COUNT(*) AS race_count,
+                       COUNT(p.position) AS your_race_count,
                        AVG(p.position) AS your_average_finish
                 FROM races r LEFT JOIN placements p ON p.race_id=r.id AND p.revision=r.revision AND p.player_id=?
                 WHERE r.session_id=? AND r.revision>0
-                GROUP BY r.course ORDER BY race_count DESC, r.course""", (you, session["id"]))
+                GROUP BY 1 ORDER BY race_count DESC, course""", (you, session["id"]))
             # Each friend's own starts per course, independent of You and of any
             # head-to-head pairing. One set-based query covers all friends.
             finishes = {}
             for row in self._rows("""
-                SELECT r.course, f.id AS player_id, COUNT(*) AS race_count,
+                SELECT mkw_canonical_course(r.course) AS course, f.id AS player_id,
+                       COUNT(*) AS race_count,
                        AVG(pl.position) AS average_finish
                 FROM races r
                 JOIN placements pl ON pl.race_id=r.id AND pl.revision=r.revision
                 JOIN players f ON f.id=pl.player_id AND f.session_id=r.session_id
                 WHERE r.session_id=? AND r.revision>0 AND f.active=1 AND f.is_friend=1
-                GROUP BY r.course, f.id""", (session["id"],)):
+                GROUP BY 1, f.id""", (session["id"],)):
                 finishes.setdefault(row["course"], {})[row["player_id"]] = {
                     "race_count": row["race_count"], "average_finish": row["average_finish"]}
             for course in courses:
                 course["friend_finishes"] = finishes.get(course["course"], {})
             return {"session_id": session["id"], "you_player_id": you,
                     "your_average_finish": next((p["average_finish"] for p in players if p["player_id"] == you), None),
-                    "players": players, "courses": courses, "friends": self._matchups(session["id"], you)}
+                    "players": players, "courses": courses, "friends": self._matchups(session["id"], you),
+                    "course_trends": course_trends(self, {'mogi': 'main'}, session["id"])}
 
     def _matchups(self, session_id, you):
         friends = self._rows("""SELECT id AS player_id, name FROM players
@@ -857,7 +863,7 @@ class TrackerStore:
         # Join both finishers to the same current revision. A substitute's
         # absence is neither a win nor a loss for the other player.
         rows = self._rows("""
-            SELECT p.player_id, r.course, COUNT(*) AS race_count,
+            SELECT p.player_id, mkw_canonical_course(r.course) AS course, COUNT(*) AS race_count,
                    SUM(me.position < p.position) AS wins, SUM(me.position > p.position) AS losses,
                    SUM(me.position) AS your_sum, SUM(p.position) AS friend_sum,
                    AVG(me.position) AS your_average_finish, AVG(p.position) AS friend_average_finish
@@ -866,7 +872,7 @@ class TrackerStore:
             JOIN placements p ON p.race_id=r.id AND p.revision=r.revision
             JOIN players f ON f.id=p.player_id AND f.session_id=r.session_id
             WHERE r.session_id=? AND r.revision>0 AND f.active=1 AND f.is_friend=1
-            GROUP BY p.player_id, r.course ORDER BY race_count DESC, r.course""", (you, session_id))
+            GROUP BY p.player_id, 2 ORDER BY race_count DESC, course""", (you, session_id))
         for row in rows:
             friend = by_id[row.pop("player_id")]
             # Exact integer sums feed the overall means; course rows keep means only.

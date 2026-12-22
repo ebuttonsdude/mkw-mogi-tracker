@@ -104,7 +104,17 @@ Click **Set as you** on your player row in **Standings**. Your row and your curr
 
 **Statistics** starts with **Combined · Teams + FFA** across all Mogi sessions, regardless of the loaded folder. Choose **Teams only** or **FFA only** to separate the formats. **Loaded session** still shows every finisher in one room. Worldwides stays separate.
 
-Check how many sessions have **You** marked. The course table counts all confirmed room races, including those where you aren’t marked. Your starts, best finish, podiums (first through third) and averages use only your confirmed finishes. Every start has equal weight, even when sessions differ in length. A dash means no finish. Corrections replace the previous result; penalties change points, not places.
+Check how many sessions have **You** marked. The course table counts all confirmed room races, including those where you aren’t marked. Your starts, podiums (first through third) and averages use only your confirmed finishes. Every start has equal weight, even when sessions differ in length. A dash means no finish. Corrections replace the previous result; penalties change points, not places.
+
+### Sort courses and check your form
+
+**Courses** starts with the most frequently raced courses. Select a column heading to sort, then select it again to reverse the order. **Your average** puts the lowest (best) average first. Courses with no personal finish stay at the bottom in either direction. In **Compare course averages**, select a player’s name to sort by their average or **Starts** for their race count.
+
+Select a course name in the table or use the dropdown under **Your course form**. The chart shows your confirmed finishes from oldest to newest, with first place at the top. Sessions run in start-time order; within each session, the chart follows your saved race order. **Last 10** zooms in on your ten most recent starts on that course. Missing a race doesn’t add a result.
+
+The colored line shows the average of five consecutive starts. After ten starts, compare the last five with the first five. As you play more, you’ll also see the change from the previous five. For example, going from an average of 7.40 to 5.20 is **2.20 places better**. The summary uses the selected statistics scope even when the chart is zoomed in.
+
+Extra spaces and cosmetic spelling differences in known course names are grouped in Statistics only. **Salty Salty Speedway** and **Salty Salty Speedway 2** are different courses. The names saved in Race history don’t change.
 
 ### Mark many sessions at once
 

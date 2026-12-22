@@ -1,7 +1,9 @@
-"""User-supplied course vocabulary and conservative OCR matching."""
+"""User-supplied course vocabulary, conservative OCR matching, and canonical grouping."""
 
 from difflib import SequenceMatcher
+import functools
 import re
+import unicodedata
 
 COURSES = (
     "Acorn Heights", "Airship Fortress", "Boo Cinema", "Bowser's Castle",
@@ -49,3 +51,17 @@ def match_course(observed):
     if ranked and ranked[0][0] >= .82 and (len(ranked) == 1 or ranked[0][0] - ranked[1][0] >= .12):
         return ranked[0][1]
     return None
+
+
+def course_key(value):
+    """Exact catalog and course-picture key. Keep digits so numbered tracks stay distinct."""
+    return ''.join(c for c in unicodedata.normalize('NFKC', value).casefold() if c.isalnum())
+
+
+_CATALOG = {course_key(name): name for name in COURSES}
+
+
+@functools.lru_cache(maxsize=4096)
+def stats_course(name):
+    """Group known tracks by complete key, never fuzzy OCR. Preserve custom labels."""
+    return _CATALOG.get(course_key(name)) or ' '.join(unicodedata.normalize('NFC', name).split())

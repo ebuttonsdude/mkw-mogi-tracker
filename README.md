@@ -168,6 +168,8 @@ In Mogi Teams or FFA, click **Set as you** on your row in **Standings**. This hi
 
 **Statistics** combines all your Mogi Teams and FFA sessions by default. Choose **Teams only**, **FFA only** or **Loaded session** to narrow the results. Your averages use your confirmed starts, not an average of sessions.
 
+Select a **Courses** column to sort it, or select a course name to see your finishes over time. **Your course form** shows all your starts or just the last ten, with a rolling five-start average.
+
 In **Settings → Migration**, choose **You** or **+ Add friend**, enter a display name and type part of a player name. Review the suggested dropdowns and **Save selections**. Repeat for each friend. Different aliases can belong to the same person without changing any race names.
 
 In **Statistics**, turn on **Compare course averages** for each person’s own starts. **Head-to-head** shows wins, losses and both averages only for races you played together.

@@ -25,7 +25,7 @@ class SessionStatsTests(unittest.TestCase):
         store.create_race('pending', 'Not scored')
         self.assertEqual(store.session_stats(), {
             'session_id': self.session['id'], 'you_player_id': None, 'your_average_finish': None,
-            'players': [], 'courses': [], 'friends': []})
+            'players': [], 'courses': [], 'friends': [], 'course_trends': {}})
         for race_id in ('a', 'b'):
             store.create_race(race_id, 'Rainbow Road')
             store.submit_result(race_id, self.ids)
@@ -312,6 +312,32 @@ class SessionStatsAPITests(unittest.TestCase):
         self.request(path, status=400)
         self.request('session/stats?scope=all', status=400)
         self.request(path, body | {'expected_tracker_mode': 'ww'}, 400)
+
+    def test_cosmetic_course_variants_share_one_trend_without_rewriting_history(self):
+        store = self.app.store
+        session = store.active_session()['id']
+        ids = [store.add_player(f'P{i}')['id'] for i in range(12)]
+        store.set_you_player(ids[0], session)
+        store.set_friend(ids[1], True, session)
+        course = 'Salty Salty Speedway'
+        variant = 'Salty  Salty Speedway'
+        for i in range(57):
+            store.create_race(str(i), course)
+            store.submit_result(str(i), ids)
+        store.create_race('variant', variant)
+        store.submit_result('variant', ids[::-1])
+        store.create_race('sequel', course + ' 2')
+        store.submit_result('sequel', ids)
+        for path in ('session/stats', 'session/stats?scope=all', 'session/stats?scope=teams'):
+            stats = self.request(path)
+            self.assertEqual([(c['course'], c['race_count']) for c in stats['courses']],
+                             [(course, 58), (course + ' 2', 1)])
+            self.assertEqual(stats['course_trends'], {course: [1] * 57 + [12], course + ' 2': [1]})
+            self.assertAlmostEqual(stats['courses'][0]['your_average_finish'], 69 / 58)
+            self.assertEqual(stats['courses'][0]['friend_finishes'][ids[1] if path == 'session/stats'
+                                                                   else 'mogi:' + ids[1]]['race_count'], 58)
+            self.assertEqual(stats['friends'][0]['courses'][0]['race_count'], 58)
+        self.assertEqual(store.get_race('variant')['course'], variant)
 
     def test_read_only_stats_and_guarded_marker(self):
         store = self.app.store

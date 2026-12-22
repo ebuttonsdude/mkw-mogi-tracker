@@ -21,8 +21,9 @@ def history_stats(store, schemas, profiles):
                                  FROM {schema}.sessions""")[0]
         session_count += counts['total']
         marked += counts['marked']
-        for row in store._rows(f"""SELECT course, COUNT(*) AS race_count FROM {schema}.races
-                                  WHERE revision > 0 GROUP BY course"""):
+        for row in store._rows(f"""SELECT mkw_canonical_course(course) AS course,
+                                  COUNT(*) AS race_count FROM {schema}.races
+                                  WHERE revision > 0 GROUP BY 1"""):
             course = courses.setdefault(row['course'], {
                 'course': row['course'], 'race_count': 0, 'your_race_count': 0,
                 'your_average_finish': None, 'friend_finishes': {}})
@@ -44,7 +45,7 @@ def history_stats(store, schemas, profiles):
         # not be unique between the two stores. No bind list scales with marks.
         finishes.append(f"""
             SELECT CASE WHEN p.id=s.you_player_id THEN 'you' ELSE {key} END AS player_id,
-                   r.course, pl.position, me.position AS yours
+                   mkw_canonical_course(r.course) AS course, pl.position, me.position AS yours
             FROM {schema}.sessions s
             JOIN {schema}.players p ON p.session_id=s.id AND p.active=1
             JOIN {schema}.races r ON r.session_id=s.id AND r.revision>0
@@ -91,4 +92,42 @@ def history_stats(store, schemas, profiles):
             'session_count': session_count, 'marked_session_count': marked,
             'players': sorted(players.values(), key=lambda p: (p['average_finish'] or 13, p['name'], p['player_id'])),
             'courses': sorted(courses.values(), key=by_frequency),
-            'friends': sorted(friends.values(), key=lambda f: (f['name'], f['player_id']))}
+            'friends': sorted(friends.values(), key=lambda f: (f['name'], f['player_id'])),
+            'course_trends': course_trends(store, schemas)}
+
+
+def course_trends(store, schemas, session_id=None):
+    """The marked operator's confirmed finishes, oldest first, by canonical course.
+
+    Shared by the cross-session scope and session_stats, which passes the
+    loaded ``session_id`` so other marked sessions never leak in. Only the
+    session's You marker contributes a finish, current revisions only, and no
+    history is hydrated. A UNION ALL of the per-schema selects sorts inside
+    SQLite: session.started_at with a deterministic mode/session tie-break,
+    then the saved history_order (unsaved last), then rowid. The connection
+    must already expose mkw_canonical_course (registered once at store init).
+    """
+    if not schemas:
+        return {}
+    selects, params = [], []
+    where = 'WHERE s.id = ?' if session_id is not None else ''
+    for mode, schema in sorted(schemas.items()):
+        if (mode, schema) not in (('mogi', 'main'), ('ffa', 'ffa')):
+            raise ValueError('Invalid Mogi statistics scope')
+        if session_id is not None:
+            params.append(session_id)
+        selects.append(f"""
+            SELECT '{mode}' AS mode, s.started_at, s.id AS session_id, r.history_order,
+                   r.history_order IS NULL AS unsorted, r.rowid AS entry_rowid,
+                   mkw_canonical_course(r.course) AS course, pl.position
+            FROM {schema}.sessions s
+            JOIN {schema}.races r ON r.session_id = s.id AND r.revision > 0
+            JOIN {schema}.placements pl ON pl.race_id = r.id AND pl.revision = r.revision
+                 AND pl.player_id = s.you_player_id
+            {where}""")
+    trends = {}
+    query = f"""SELECT course,position FROM ({' UNION ALL '.join(selects)})
+                ORDER BY started_at, mode, session_id, unsorted, history_order, entry_rowid"""
+    for row in store._rows(query, params):
+        trends.setdefault(row['course'], []).append(row['position'])
+    return trends
