@@ -815,10 +815,26 @@ class TrackerStore:
                 WHERE r.session_id=? AND r.revision>0
                 GROUP BY p.player_id ORDER BY average_finish, players.name, p.player_id""", (session["id"],))
             courses = self._rows("""
-                SELECT r.course, COUNT(*) AS race_count, AVG(p.position) AS your_average_finish
+                SELECT r.course, COUNT(*) AS race_count, COUNT(p.position) AS your_race_count,
+                       AVG(p.position) AS your_average_finish
                 FROM races r LEFT JOIN placements p ON p.race_id=r.id AND p.revision=r.revision AND p.player_id=?
                 WHERE r.session_id=? AND r.revision>0
                 GROUP BY r.course ORDER BY race_count DESC, r.course""", (you, session["id"]))
+            # Each friend's own starts per course, independent of You and of any
+            # head-to-head pairing. One set-based query covers all friends.
+            finishes = {}
+            for row in self._rows("""
+                SELECT r.course, f.id AS player_id, COUNT(*) AS race_count,
+                       AVG(pl.position) AS average_finish
+                FROM races r
+                JOIN placements pl ON pl.race_id=r.id AND pl.revision=r.revision
+                JOIN players f ON f.id=pl.player_id AND f.session_id=r.session_id
+                WHERE r.session_id=? AND r.revision>0 AND f.active=1 AND f.is_friend=1
+                GROUP BY r.course, f.id""", (session["id"],)):
+                finishes.setdefault(row["course"], {})[row["player_id"]] = {
+                    "race_count": row["race_count"], "average_finish": row["average_finish"]}
+            for course in courses:
+                course["friend_finishes"] = finishes.get(course["course"], {})
             return {"session_id": session["id"], "you_player_id": you,
                     "your_average_finish": next((p["average_finish"] for p in players if p["player_id"] == you), None),
                     "players": players, "courses": courses, "friends": self._matchups(session["id"], you)}
@@ -828,7 +844,8 @@ class TrackerStore:
             WHERE session_id=? AND active=1 AND is_friend=1 ORDER BY name, rowid""", (session_id,))
         by_id = {friend["player_id"]: friend for friend in friends}
         for friend in friends:
-            friend.update(race_count=0, wins=0, losses=0, courses=[])
+            friend.update(race_count=0, wins=0, losses=0, courses=[],
+                          your_average_finish=None, friend_average_finish=None)
         if not friends or you is None:
             return friends
 
@@ -837,6 +854,7 @@ class TrackerStore:
         rows = self._rows("""
             SELECT p.player_id, r.course, COUNT(*) AS race_count,
                    SUM(me.position < p.position) AS wins, SUM(me.position > p.position) AS losses,
+                   SUM(me.position) AS your_sum, SUM(p.position) AS friend_sum,
                    AVG(me.position) AS your_average_finish, AVG(p.position) AS friend_average_finish
             FROM races r
             JOIN placements me ON me.race_id=r.id AND me.revision=r.revision AND me.player_id=?
@@ -846,9 +864,16 @@ class TrackerStore:
             GROUP BY p.player_id, r.course ORDER BY race_count DESC, r.course""", (you, session_id))
         for row in rows:
             friend = by_id[row.pop("player_id")]
+            # Exact integer sums feed the overall means; course rows keep means only.
+            for key in ("your_sum", "friend_sum"):
+                friend[key] = friend.get(key, 0) + row.pop(key)
             friend["courses"].append(row)
             for key in ("race_count", "wins", "losses"):
                 friend[key] += row[key]
+        for friend in friends:
+            if friend["race_count"]:
+                friend["your_average_finish"] = friend.pop("your_sum") / friend["race_count"]
+                friend["friend_average_finish"] = friend.pop("friend_sum") / friend["race_count"]
         return friends
 
     def snapshot(self, *, session_id=None, include_history=True):

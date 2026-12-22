@@ -166,9 +166,9 @@ Not every RTX 50-series card has enough memory for NVFP4. Leave space for OBS an
 
 In Mogi Teams or FFA, click **Set as you** on your row in **Standings**. This highlights you and your current team on the overlay for that folder only. Choose another row to switch or **Clear You** to restore manual highlights. Older folders start unset; load one from **Race history** to mark yourself there too.
 
-Open **Statistics** for the loaded session’s confirmed races. Compare best finishes, averages and podiums, then check how often each course came up. Marking yourself adds **Your average finish** overall and by course.
+Open **Statistics** for the loaded session’s confirmed races. Compare best finishes, averages and podiums, then check how often each course came up. Mark yourself to see your starts, best finish, podiums and average, plus your starts and average on each course.
 
-Want to compare with friends? In **Standings**, click **Mark friend** on any other player’s row. In **Statistics → Head-to-head**, expand their name for a course breakdown. A win means you finished ahead of that friend. Only confirmed races you both entered count toward the matchup.
+Want to compare with friends? In **Standings**, click **Mark friend** on any other player’s row. In **Statistics**, turn on **Compare course averages** to see each player’s own starts and average, even without marking yourself. With **You** selected, **Head-to-head** shows wins, losses and both averages for races you played together. Expand a friend’s name for the course breakdown.
 
 In **Timestamps**, choose the recording by session folder, select **Plain text (.txt)** or **DaVinci Resolve markers (.edl)**, then click **Download Timestamps**. The EDL is for an exact **60 fps** timeline starting at **01:00:00:00**, not a 59.94 fps timeline. [Timestamp export and Resolve import instructions](https://ebuttonsdude.github.io/mkw-mogi-tracker/user-guide/#share-your-results).
 

@@ -1,4 +1,5 @@
 """Only temporary sessions, generated images and fake secrets cross transfers."""
+from contextlib import closing
 from copy import deepcopy
 from io import BytesIO
 import json
@@ -340,6 +341,35 @@ class MigrationTests(unittest.TestCase):
         (project / 'mkw_tracker' / 'static' / 'fonts' / 'linked.ttf').symlink_to(data / 'obs-connection.json')
         with self.assertRaises(ValueError):
             migrate(project, self.target, apply=True, theme_conflict='rename')
+
+    def test_preview_friend_table_migrates_and_marked_target_can_be_replaced(self):
+        project, data = self.source_project()
+        path = data / 'tracker.sqlite3'
+        with closing(TrackerStore(path)) as store:
+            session = store.active_session()['id']
+            me, friend, archived = store.snapshot()['players'][:3]
+            store.set_you_player(me['id'], session)
+            store.delete_player(archived['id'])
+            # The statistics preview stored friends in a separate table.
+            with store._db:
+                store._db.execute('ALTER TABLE players DROP COLUMN is_friend')
+                store._db.execute('''CREATE TABLE session_friends (
+                    session_id TEXT NOT NULL REFERENCES sessions(id),
+                    player_id TEXT NOT NULL REFERENCES players(id), PRIMARY KEY(session_id, player_id))''')
+                # Stale marks on You or archived players must not be revived.
+                store._db.executemany('INSERT INTO session_friends VALUES (?,?)',
+                                      [(session, p['id']) for p in (me, friend, archived)])
+        original = path.read_bytes()
+        for _ in range(2):
+            migrate(project, self.target, apply=True, categories={'sessions'}, conflict='overwrite')
+            self.assertEqual(path.read_bytes(), original)
+            with closing(TrackerStore(self.target / 'tracker.sqlite3')) as store:
+                folders = store._rows('SELECT folder_id FROM sessions WHERE you_player_id IS NOT NULL')
+                self.assertEqual(len(folders), 1)
+                store.load_session(folders[0]['folder_id'], store.active_session()['id'])
+                self.assertEqual(store.get_player(store.active_session()['you_player_id'])['name'], me['name'])
+                self.assertEqual([f['name'] for f in store.session_stats()['friends']], [friend['name']])
+                self.assertFalse(store._rows('PRAGMA foreign_key_check'))
 
     def test_session_conflicts_rename_skip_overwrite_and_abort(self):
         project, _ = self.source_project()

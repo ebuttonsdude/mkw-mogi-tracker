@@ -21,7 +21,10 @@
 <p id="stats-you"></p>
 <div id="stats-tables" hidden>
 <div><h3>Players</h3><div class="table-wrap" id="stats-players"></div></div>
-<div><h3>Courses</h3><div class="table-wrap" id="stats-courses"></div>
+<div><h3>Courses</h3>
+<label class="checkbox-label" id="compare-control" hidden><input type="checkbox" id="compare-courses" aria-controls="stats-courses">Compare course averages</label>
+<p class="muted" id="compare-help" hidden>Each average uses that player’s own starts, including races you didn’t play together.</p>
+<div class="table-wrap" id="stats-courses"></div>
 <section id="stats-matchups" hidden>
 <h3>Head-to-head</h3>
 <p id="matchup-help" class="muted"></p>

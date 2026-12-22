@@ -398,6 +398,15 @@ def migrate(source, target, *, source_data=None, videos=False, models=False, mod
                 raise ValueError('Source changed during migration; close the original tracker')
             store = WWStore(copied) if mode == 'ww' else TrackerStore(copied)
             try:
+                # An early statistics preview stored friends separately. Convert
+                # only the disposable copy; the destination uses roster flags.
+                if mode != 'ww' and store._rows(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_friends'"):
+                    with store._db:
+                        store._write("""UPDATE players SET is_friend=1 WHERE active=1 AND EXISTS (
+                            SELECT 1 FROM session_friends f JOIN sessions s ON s.id=f.session_id
+                            WHERE f.session_id=players.session_id AND f.player_id=players.id
+                              AND f.player_id IS NOT s.you_player_id)""")
                 payload['modes'][mode] = collect(store, mode=mode, archive_limits=False)
                 if 'evidence' not in selected:
                     payload['modes'][mode]['race_evidence'] = []

@@ -104,13 +104,17 @@ Click **Set as you** on your player row in **Standings**. Your row and your curr
 
 Each folder remembers its own choice. To add yourself to an older session, open **Race history**, load its folder, then mark your row in **Standings**. You don't need to re-enter any results.
 
-Open **Statistics** to see each finisher’s best place, average finish and podium count (first through third). The course table counts all confirmed races on each course. Mark yourself to see your average finish there and across the session. A dash means you have no confirmed finish there. Corrections replace the previous result; penalties change points, not places.
+Open **Statistics** to see each finisher’s best place, average finish and podium count (first through third). The course table counts all confirmed races on each course. Mark yourself to see your personal summary and how many of those races you entered. Only your starts count toward your average. A dash means you have no confirmed finish there. Corrections replace the previous result; penalties change points, not places.
 
 ### Compare with friends
 
 In **Standings**, click **Mark friend** beside each player you want to compare with. You can mark several people, or none. **Unmark friend** removes a comparison without changing any scores. Friend markers are saved in that folder only and don’t appear on the OBS overlay.
 
-With your own row marked, open **Statistics → Head-to-head**. Each friend’s record shows how often you finished ahead (**W**) or behind (**L**). Expand their name for shared race counts, wins and losses, and both average finishing positions by course. Only confirmed races you both entered count, so a substitute can change the number of races in a matchup compared with the main course table.
+In **Statistics → Courses**, turn on **Compare course averages** to see each friend’s average finish and starts on each course. This works even if you haven’t marked yourself. Each column counts that player’s own races. Turn it off to return to room race counts and your personal results.
+
+With your own row marked, **Head-to-head** shows how often you finished ahead (**W**) or behind (**L**), the number of shared starts and both average finishes. Expand a friend’s name to see the breakdown by course. Only confirmed races you both entered count. Missing a race isn’t a loss.
+
+For example, if you finish first ahead of a friend in second, then finish twelfth while a substitute takes their place, your course average is **6.50**. Your head-to-head record is **1–0** with averages of **1.00** and **2.00** because you raced together only once.
 
 ## Enter a race manually
 

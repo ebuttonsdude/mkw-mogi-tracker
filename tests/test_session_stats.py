@@ -42,7 +42,9 @@ class SessionStatsTests(unittest.TestCase):
         self.assertEqual(players[self.ids[2]]['podium_count'], 1)
         self.assertEqual(players[self.ids[3]]['podium_count'], 0)
         self.assertEqual(players[self.ids[-1]]['active'], 0)
-        self.assertEqual(stats['courses'], [{'course': 'Rainbow Road', 'race_count': 2, 'your_average_finish': None}])
+        self.assertEqual(stats['courses'], [{'course': 'Rainbow Road', 'race_count': 2,
+                                             'your_race_count': 0, 'your_average_finish': None,
+                                             'friend_finishes': {}}])
         store.update_race('b', 'Crown City')
         self.assertEqual(len(store.session_stats()['courses']), 2)
         store.delete_race('a')
@@ -101,11 +103,16 @@ class SessionStatsTests(unittest.TestCase):
         store.add_penalty('a', me, 12)
         stats = store.session_stats()
         self.assertEqual(stats['courses'], [
-            {'course': 'A', 'race_count': 3, 'your_average_finish': 2},
-            {'course': 'B', 'race_count': 2, 'your_average_finish': 1}])
+            {'course': 'A', 'race_count': 3, 'your_race_count': 3, 'your_average_finish': 2,
+             'friend_finishes': {first: {'race_count': 3, 'average_finish': 2},
+                                 second: {'race_count': 2, 'average_finish': 2}}},
+            {'course': 'B', 'race_count': 2, 'your_race_count': 1, 'your_average_finish': 1,
+             'friend_finishes': {first: {'race_count': 1, 'average_finish': 2},
+                                 second: {'race_count': 2, 'average_finish': 3}}}])
         friends = {f['player_id']: f for f in stats['friends']}
         self.assertEqual(friends[first], {
             'player_id': first, 'name': 'Same name', 'wins': 2, 'losses': 1, 'race_count': 3,
+            'your_average_finish': 2, 'friend_average_finish': 2,
             'courses': [{'course': 'A', 'race_count': 3, 'wins': 2, 'losses': 1,
                          'your_average_finish': 2, 'friend_average_finish': 2}]})
         self.assertEqual(friends[second]['courses'], [
@@ -113,6 +120,10 @@ class SessionStatsTests(unittest.TestCase):
              'your_average_finish': 1.5, 'friend_average_finish': 2},
             {'course': 'B', 'race_count': 1, 'wins': 1, 'losses': 0,
              'your_average_finish': 1, 'friend_average_finish': 3}])
+        # Shared-start means across all courses, weighted by shared starts:
+        # You 1+2+1 over three shared races; the friend 3+1+3 over the same three.
+        self.assertAlmostEqual(friends[second]['your_average_finish'], 4 / 3)
+        self.assertAlmostEqual(friends[second]['friend_average_finish'], 7 / 3)
         store.delete_race('b')
         self.assertEqual(store.session_stats()['friends'][0]['wins'], 1)
         store.set_you_player(first, session)
@@ -134,6 +145,97 @@ class SessionStatsTests(unittest.TestCase):
         self.assertTrue(store.get_player(friend)['is_friend'])
         store.set_friend(friend, False, self.session['id'])
         self.assertEqual(store.session_stats()['friends'], [])
+
+    def test_paired_means_never_replace_personal_averages(self):
+        store = self.store
+        session = self.session['id']
+        alex, bo, third = self.ids[:3]
+        sub = store.add_player('Sub')['id']
+        store.set_friend(bo, True, session)
+        store.set_you_player(alex, session)
+        # One course for every race: Alex and Bo each start twice on it, but
+        # only once together, so the paired mean describes a single start.
+        store.create_race('shared', 'Cup')
+        store.submit_result('shared', [alex, bo, third] + self.ids[3:])
+        store.create_race('alex-solo', 'Cup')
+        store.submit_result('alex-solo', [sub] + self.ids[2:] + [alex])
+        store.create_race('bo-solo', 'Cup')
+        store.submit_result('bo-solo', [bo] + self.ids[2:] + [sub])
+        stats = store.session_stats()
+        personal = {p['player_id']: p['average_finish'] for p in stats['players']}
+        # Alex: 1st paired, 12th alone. Bo: 2nd paired, 1st alone. The personal
+        # averages tell a different story than the single paired shared start.
+        self.assertEqual(personal[alex], 6.5)
+        self.assertEqual(personal[bo], 1.5)
+        # The room raced three times on the one course; Alex and Bo each
+        # started twice with their own independent per-course means.
+        self.assertEqual(stats['courses'], [{'course': 'Cup', 'race_count': 3, 'your_race_count': 2,
+                                             'your_average_finish': 6.5,
+                                             'friend_finishes': {bo: {'race_count': 2, 'average_finish': 1.5}}}])
+        friend = stats['friends'][0]
+        self.assertEqual(friend['player_id'], bo)
+        self.assertEqual(friend['race_count'], 1)
+        self.assertEqual(friend['your_average_finish'], 1)
+        self.assertEqual(friend['friend_average_finish'], 2)
+
+    def test_shared_means_are_weighted_by_each_friends_own_starts(self):
+        store = self.store
+        session = self.session['id']
+        me, frequent, occasional = self.ids[:3]
+        sub = store.add_player('Sub')['id']
+        sub_two = store.add_player('Sub two')['id']
+        store.set_you_player(me, session)
+        store.set_friend(frequent, True, session)
+        store.set_friend(occasional, True, session)
+        for race, course, order in (
+            ('a', 'X', [me, frequent, occasional] + self.ids[3:]),
+            ('b', 'X', [frequent, me, sub] + self.ids[3:]),
+            ('c', 'Y', [me, sub, frequent] + self.ids[3:]),
+            # 'd' excludes You and occasional, keeping shared counts and the
+            # missing-friend course coverage intact.
+            ('d', 'Y', [sub, frequent] + self.ids[3:] + [sub_two]),
+        ):
+            store.create_race(race, course)
+            store.submit_result(race, order)
+        friends = {f['player_id']: f for f in store.session_stats()['friends']}
+        # Frequent shares a/b/c: You 1+2+1, friend 2+1+3. An unweighted mean of
+        # the per-course pairs (1.25 / 2.25) would be wrong; starts weight it.
+        self.assertEqual(friends[frequent]['race_count'], 3)
+        self.assertAlmostEqual(friends[frequent]['your_average_finish'], 4 / 3)
+        self.assertAlmostEqual(friends[frequent]['friend_average_finish'], 2)
+        # Occasional shares only 'a'.
+        self.assertEqual(friends[occasional]['race_count'], 1)
+        self.assertEqual(friends[occasional]['your_average_finish'], 1)
+        self.assertEqual(friends[occasional]['friend_average_finish'], 3)
+        # Each friend's own starts appear per course, independent of the
+        # pairing; a friend who never starts on a course is absent from it.
+        courses = {c['course']: c for c in store.session_stats()['courses']}
+        self.assertEqual(courses['X']['friend_finishes'],
+                         {frequent: {'race_count': 2, 'average_finish': 1.5},
+                          occasional: {'race_count': 1, 'average_finish': 3}})
+        self.assertEqual(courses['Y']['friend_finishes'], {frequent: {'race_count': 2, 'average_finish': 2.5}})
+
+    def test_friend_finishes_exist_without_you_and_nulls_stay_null(self):
+        store = self.store
+        session = self.session['id']
+        friend = self.ids[0]
+        store.set_friend(friend, True, session)
+        store.create_race('a', 'A')
+        store.submit_result('a', self.ids)
+        stats = store.session_stats()
+        self.assertIsNone(stats['you_player_id'])
+        self.assertEqual(stats['courses'], [{'course': 'A', 'race_count': 1, 'your_race_count': 0,
+                                             'your_average_finish': None,
+                                             'friend_finishes': {friend: {'race_count': 1, 'average_finish': 1}}}])
+        self.assertEqual(stats['friends'], [{'player_id': friend, 'name': '選手 0', 'race_count': 0,
+                                             'wins': 0, 'losses': 0, 'courses': [],
+                                             'your_average_finish': None, 'friend_average_finish': None}])
+        # A sub operator never raced, so shared-start means stay null.
+        store.set_you_player(store.add_player('Sub')['id'], session)
+        stats = store.session_stats()
+        self.assertIsNone(stats['friends'][0]['your_average_finish'])
+        self.assertIsNone(stats['friends'][0]['friend_average_finish'])
+        self.assertEqual(stats['friends'][0]['race_count'], 0)
 
     def test_old_scored_folder_starts_unset_and_set_and_clear_survive_restart(self):
         path = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'old.sqlite'
@@ -228,6 +330,47 @@ class SessionStatsAPITests(unittest.TestCase):
         self.assertNotIn('is_friend', self.request('overlay')['players'][0])
         self.request('session/friend', body | {'is_friend': False})
         self.assertEqual(self.request('session/stats')['friends'], [])
+
+    def test_marker_and_friend_writes_reject_unknown_and_missing_fields(self):
+        store = self.app.store
+        session = store.active_session()['id']
+        me = store.add_player('Me')['id']
+        friend = store.add_player('Friend')['id']
+        you_body = {'player_id': me, 'expected_session_id': session}
+        friend_body = {'player_id': friend, 'is_friend': True, 'expected_session_id': session}
+        self.request('session/you', you_body | {'extra': 1}, 400)
+        self.request('session/friend', friend_body | {'extra': 1}, 400)
+        for missing in ('player_id', 'is_friend', 'expected_session_id'):
+            self.request('session/friend', {k: v for k, v in friend_body.items() if k != missing}, 400)
+        for missing in ('player_id', 'expected_session_id'):
+            self.request('session/you', {k: v for k, v in you_body.items() if k != missing}, 400)
+        # None of the rejected writes changed anything.
+        stats = self.request('session/stats')
+        self.assertIsNone(stats['you_player_id'])
+        self.assertEqual(stats['friends'], [])
+        self.request('session/you', you_body)
+        self.request('session/friend', friend_body)
+        stats = self.request('session/stats')
+        self.assertEqual(stats['you_player_id'], me)
+        self.assertEqual([f['player_id'] for f in stats['friends']], [friend])
+
+    def test_clear_after_a_real_folder_switch_rejects_the_stale_session(self):
+        store = self.app.store
+        old = store.active_session()['id']
+        operator = store.add_player('Operator')['id']
+        self.request('session/you', {'player_id': operator, 'expected_session_id': old})
+        other = store.create_session('Next', old)
+        self.assertEqual(store.active_session()['id'], other['id'])
+        replacement = store.add_player('New operator')['id']
+        self.request('session/you', {'player_id': replacement, 'expected_session_id': other['id']})
+        # The stale clear targets the previous folder and must not touch B's
+        # marker, which is already selected in the new session.
+        self.request('session/you', {'player_id': None, 'expected_session_id': old}, 400)
+        stats = self.request('session/stats')
+        self.assertEqual(stats['session_id'], other['id'])
+        self.assertEqual(stats['you_player_id'], replacement)
+        self.request('session/you', {'player_id': None, 'expected_session_id': other['id']})
+        self.assertIsNone(self.request('session/stats')['you_player_id'])
 
     def test_all_overlay_sources_follow_current_team_without_replacing_preferences(self):
         app = self.app

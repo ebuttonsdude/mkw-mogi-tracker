@@ -38,6 +38,10 @@ Older version-1 archives without automatic-confirmation provenance are read as o
 
 Limits: **1,000 sessions** per export, **128 MiB** compressed and expanded archive, **16 MiB** manifest, **16 MiB** per still PNG, and **4,096** archive members. ZIP uploads have a two-minute deadline. If an export is too large, choose fewer sessions. Back up original recordings separately.
 
+## Moving from the statistics preview
+
+If you tested the preview that stored friends in a separate `session_friends` table, close both trackers and use the [local migrator](migrator.md) to import sessions from the preview into a **separate** data directory. It converts the markers on a temporary copy. Don’t open the preview database in place or rely on its ZIP export, which omitted those markers. Normal upgrades from the main branch don’t need this step.
+
 ## Full local folder copies
 
 For settings, custom themes, course pictures, fonts and uploaded videos as well as sessions, close the tracker with **Ctrl+C**, then copy its whole data directory. Use your custom directory instead if you started with `--data-dir`. Do not run two tracker instances against the same folder.

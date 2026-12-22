@@ -814,6 +814,7 @@ async function loadSessionStats() {
   const current = () => request === statsRequest && activeTab === 'statistics' && state.session.id === sessionId;
   if (panel.dataset.session !== sessionId) {
     panel.dataset.session = sessionId;
+    $('compare-courses').checked = false;
     $('stats-summary').textContent = 'Loading statistics…';
     $('stats-you').textContent = '';
     $('stats-tables').hidden = true;
@@ -830,23 +831,38 @@ async function loadSessionStats() {
     $('stats-tables').hidden = true;
   }
 }
+function startCount(count, shared = false) {
+  return `${count} ${shared ? 'shared ' : ''}${count === 1 ? 'start' : 'starts'}`;
+}
+function average(value) {
+  return Number.isFinite(value) ? value.toFixed(2) : '—';
+}
 function renderSessionStats(stats) {
   const marked = stats.you_player_id != null;
   const count = stats.courses.reduce((total, course) => total + course.race_count, 0);
-  const average = value => Number.isFinite(value) ? value.toFixed(2) : '—';
+  const you = stats.players.find(player => player.player_id === stats.you_player_id);
   $('stats-summary').textContent = count
     ? `${count} confirmed ${count === 1 ? 'race' : 'races'} · Podiums count finishes in the top three.`
     : 'No confirmed races in this session yet.';
-  $('stats-you').textContent = marked
-    ? `Your average finish: ${average(stats.your_average_finish)}`
-    : 'Choose “Set as you” in Standings to see your average finish.';
+  $('stats-you').textContent = you
+    ? `Your average finish: ${average(you.average_finish)} · ${startCount(you.race_count)} · Best: ${you.best_finish} · ${you.podium_count} ${you.podium_count === 1 ? 'podium' : 'podiums'}`
+    : marked ? 'You have no confirmed starts yet.' : 'Choose “Set as you” in Standings to see your average finish.';
   $('stats-tables').hidden = !count;
   if (!count) return;
-  const friends = new Set(stats.friends.map(friend => friend.player_id));
+  const friends = new Map(stats.friends.map(friend => [friend.player_id, friend.name]));
+  const names = new Set(['You']);
+  const duplicates = new Set();
+  for (const name of friends.values()) {
+    if (names.has(name)) duplicates.add(name);
+    names.add(name);
+  }
+  for (const [id, name] of friends) {
+    if (duplicates.has(name)) friends.set(id, `${name} · ${id.slice(0, 6)}`);
+  }
   const [players, playerRows] = table(['Player', 'Races', 'Best finish', 'Average finish', 'Podiums']);
   for (const player of stats.players) {
     const row = el('tr');
-    const name = cell(row, player.name);
+    const name = cell(row, friends.get(player.player_id) ?? player.name);
     if (player.player_id === stats.you_player_id) markYou(row, name);
     if (friends.has(player.player_id)) name.append(el('span', 'Friend', 'friend-badge'));
     if (!player.active) name.append(el('span', 'Archived', 'muted'));
@@ -856,21 +872,48 @@ function renderSessionStats(stats) {
     cell(row, player.podium_count);
     playerRows.append(row);
   }
-  const [courses, courseRows] = table(['Course', 'Races', ...(marked ? ['Your average'] : [])]);
+  $('stats-players').replaceChildren(players);
+  const toggle = $('compare-courses');
+  $('compare-control').hidden = !friends.size;
+  if (!friends.size) toggle.checked = false;
+  toggle.onchange = () => renderCourseStats(stats, friends, toggle.checked);
+  renderCourseStats(stats, friends, toggle.checked);
+  $('stats-matchups').hidden = !marked;
+  if (marked) renderMatchups(stats.friends, friends);
+}
+function renderCourseStats(stats, friends, compare) {
+  const marked = stats.you_player_id != null;
+  const headers = compare
+    ? ['Course', ...(marked ? ['You'] : []), ...friends.values()]
+    : ['Course', 'Room races', ...(marked ? ['Your starts', 'Your average'] : [])];
+  const [courses, rows] = table(headers);
+  $('compare-help').hidden = !compare;
   for (const course of stats.courses) {
     const row = el('tr');
     cell(row, courseTitle(course));
-    cell(row, course.race_count);
-    if (marked) cell(row, average(course.your_average_finish), 'your-average');
-    courseRows.append(row);
+    if (compare) {
+      const finish = (mean, starts, style) => {
+        const value = cell(row, average(mean), style);
+        value.append(el('small', startCount(starts), 'muted'));
+      };
+      if (marked) finish(course.your_average_finish, course.your_race_count, 'your-average');
+      for (const id of friends.keys()) {
+        const result = course.friend_finishes[id];
+        finish(result?.average_finish, result?.race_count ?? 0);
+      }
+    } else {
+      cell(row, course.race_count);
+      if (marked) {
+        cell(row, course.your_race_count);
+        cell(row, average(course.your_average_finish), 'your-average');
+      }
+    }
+    rows.append(row);
   }
-  $('stats-players').replaceChildren(players);
   $('stats-courses').replaceChildren(courses);
-  $('stats-matchups').hidden = !marked;
-  if (marked) renderMatchups(stats.friends);
 }
 let matchupSignature = '';
-function renderMatchups(friends) {
+function renderMatchups(friends, labels) {
   const list = $('friend-matchups');
   // Leave open comparisons and keyboard focus alone on unchanged polls.
   const signature = JSON.stringify(friends);
@@ -881,16 +924,15 @@ function renderMatchups(friends) {
     : 'Use “Mark friend” in Standings to compare finishes by course.';
   const expanded = new Map(Array.from(list.children, node => [node.dataset.player, node.open]));
   list.replaceChildren(...friends.map((friend, index) => {
+    const label = labels.get(friend.player_id);
+    if (!friend.race_count) return el('p', `${label} · No confirmed races together yet.`, 'muted');
     const details = el('details');
     details.dataset.player = friend.player_id;
     details.open = expanded.get(friend.player_id) ?? index === 0;
-    const summary = el('summary', friend.name);
-    summary.append(el('span', `${friend.wins} W · ${friend.losses} L`, 'matchup-record'));
+    const summary = el('summary', label);
+    summary.append(el('span', `${friend.wins} W · ${friend.losses} L`, 'matchup-record'),
+      el('span', `${startCount(friend.race_count, true)} · You: ${average(friend.your_average_finish)} · Them: ${average(friend.friend_average_finish)}`, 'matchup-means muted'));
     details.append(summary);
-    if (!friend.race_count) {
-      details.append(el('p', 'No confirmed races together yet.', 'muted'));
-      return details;
-    }
     const [matchups, body] = table(['Course', 'Races', 'W–L', 'Your avg.', 'Their avg.']);
     for (const course of friend.courses) {
       const row = el('tr');

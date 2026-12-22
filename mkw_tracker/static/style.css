@@ -9,11 +9,16 @@ tr.is-you { background: color-mix(in srgb, var(--teal) 15%, var(--panel)); outli
 #stats-matchups { margin-top: 24px; }
 #friend-matchups details { border-top: 1px solid var(--line); }
 #friend-matchups summary { padding: 12px 0; font-weight: 700; cursor: pointer; overflow-wrap: anywhere; }
+.matchup-means { display: block; clear: right; margin-top: 4px; font-size: .9rem; font-weight: 500; }
+#friend-matchups p { overflow-wrap: anywhere; }
 .matchup-record { white-space: nowrap; font-variant-numeric: tabular-nums; }
 summary .matchup-record { float: right; color: var(--amber); margin-left: 8px; }
 #overlay-you, #stats-title, #session-stats td:first-child { overflow-wrap: anywhere; }
 #session-stats td:first-child { min-width: 6rem; }
 #stats-courses .course-title { min-width: 0; flex-wrap: wrap; }
+#stats-courses th { overflow-wrap: anywhere; }
+#stats-courses small { white-space: nowrap; font-weight: 400; }
+#compare-control { margin-bottom: 8px; }
 #stats-tables { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; }
 #stats-tables > div { min-width: 0; }
 #stats-tables :is(td, th):not(:first-child) { text-align: right; }
