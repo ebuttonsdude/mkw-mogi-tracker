@@ -117,7 +117,7 @@ def main():
                 page.keyboard.press("Home")
                 page.keyboard.press("ArrowRight")
                 expect(page.get_by_role("tab", name="Statistics", exact=True)).to_be_focused()
-                expect(page.locator("#stats-summary")).to_have_text("No confirmed races in this session yet.")
+                expect(page.locator("#stats-summary")).to_contain_text("No confirmed races in this scope yet.")
                 page.keyboard.press("ArrowRight")
                 expect(page.get_by_role("tab", name="Capture & review", exact=True)).to_be_focused()
                 page.reload()

@@ -18,6 +18,8 @@ The archive includes the selected sessions’ roster, results, corrections, pena
 
 **A credential-free backup is not anonymous.** Player names, Mogi **You** and **Friend** markers, session text and screenshot evidence remain in the archive. Clear any markers you don’t want to share in Standings before exporting. Archives are not encrypted.
 
+Cross-session display names and friend links are local settings, not part of a session ZIP or the local session transfer. Restored **You** markers count toward your statistics. Link restored friends again under **Settings → Migration**. If you restore duplicate sessions, both copies count.
+
 ## Restore sessions
 
 1. Stop capture and imports/uploads.

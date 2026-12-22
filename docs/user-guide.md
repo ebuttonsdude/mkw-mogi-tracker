@@ -102,13 +102,23 @@ Scores are calculated from finishing positions, not the game’s displayed point
 
 Click **Set as you** on your player row in **Standings**. Your row and your current team stand out on the dashboard and OBS browser overlay. This takes priority over manual highlights on every source, including the main highlight used by optional Discord presence. Click another player's button to switch, or **Clear You** to go back to the saved highlights.
 
-Each folder remembers its own choice. To add yourself to an older session, open **Race history**, load its folder, then mark your row in **Standings**. You don't need to re-enter any results.
+**Statistics** starts with **Combined · Teams + FFA** across all Mogi sessions, regardless of the loaded folder. Choose **Teams only** or **FFA only** to separate the formats. **Loaded session** still shows every finisher in one room. Worldwides stays separate.
 
-Open **Statistics** to see each finisher’s best place, average finish and podium count (first through third). The course table counts all confirmed races on each course. Mark yourself to see your personal summary and how many of those races you entered. Only your starts count toward your average. A dash means you have no confirmed finish there. Corrections replace the previous result; penalties change points, not places.
+Check how many sessions have **You** marked. The course table counts all confirmed room races, including those where you aren’t marked. Your starts, best finish, podiums (first through third) and averages use only your confirmed finishes. Every start has equal weight, even when sessions differ in length. A dash means no finish. Corrections replace the previous result; penalties change points, not places.
+
+### Mark many sessions at once
+
+1. Open **Settings → Migration**, or click **Mark players across sessions** in Statistics. No need to load or switch folders.
+2. Choose **You**. Set a display name if you want one instead of “You”. It won’t rename anyone in race history, Standings or OBS.
+3. Type part of your in-game name, for example `avid`. This suggests **AVID** or **★ Avid** when only one name in that session contains the text. It won’t guess between two matches or replace saved or manually selected players.
+4. Review the rows. Use **Only changes and matches to review** to narrow a long list. Pick a different name manually for an alias, or **Not marked** to skip or clear a row. If a player already belongs to someone else, clear the other selection first.
+5. Click **Save selections**. Typing alone never changes your data. If another tab edited the rosters, use **Reload list** and check your choices again.
 
 ### Compare with friends
 
-In **Standings**, click **Mark friend** beside each player you want to compare with. You can mark several people, or none. **Unmark friend** removes a comparison without changing any scores. Friend markers are saved in that folder only and don’t appear on the OBS overlay.
+Choose **+ Add friend** under **Settings → Migration**. Give them a display name, search for a fragment like `happy` and select any other aliases by hand. Save, then repeat for as many friends as you like. To link new sessions later, select that same friend from **Person**. **Remove friend** clears their selections across all sessions, not the race results.
+
+**Mark friend** in Standings still works for a single folder. Link those rows to a named friend in Migration to combine them. Identically spelled names alone never link two players. **Unmark friend** clears only that session’s link. Friends are not shown on the OBS overlay.
 
 In **Statistics → Courses**, turn on **Compare course averages** to see each friend’s average finish and starts on each course. This works even if you haven’t marked yourself. Each column counts that player’s own races. Turn it off to return to room race counts and your personal results.
 

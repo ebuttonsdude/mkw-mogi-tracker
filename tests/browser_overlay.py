@@ -63,6 +63,7 @@ def main():
                     dashboard.get_by_role('button', name=f'Mark friend: {name}', exact=True).click()
                     expect(dashboard.get_by_role('button', name=f'Unmark friend: {name}')).to_be_visible()
                 dashboard.locator('#tab-statistics').click()
+                dashboard.locator('#mogi-stats-scope').select_option('session')
                 expect(dashboard.locator('#player-section')).to_be_hidden()
                 expect(dashboard.locator('#stats-you')).to_have_text('Your average finish: 3.00 · 1 start · Best: 3 · 1 podium')
                 expect(dashboard.locator('#stats-players .is-you')).to_contain_text('選手☆ 2-1')

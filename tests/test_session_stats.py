@@ -289,6 +289,30 @@ class SessionStatsAPITests(unittest.TestCase):
             self.assertEqual(response.status, status)
             return json.load(response)
 
+    def test_bulk_profiles_require_current_rosters_mode_and_valid_scope(self):
+        store = self.app.store
+        player = store.add_player('Somebody')['id']
+        session = store.active_session()['id']
+        path = 'mogi/profiles'
+        before = self.request(path)
+        body = {'revision': before['revision'], 'name': 'Me', 'profile_id': 'you',
+                'changes': [{'mode': 'mogi', 'session_id': session, 'player_id': player}]}
+        for invalid in ({'extra': True}, {'changes': [{}]}, {'revision': 'old'},
+                        {'profile_id': 'unknown'}, {'expected_tracker_mode': 'ffa'}):
+            self.request(path, body | invalid, 400)
+        self.assertEqual(self.request(path), before)
+        self.assertEqual(self.request(path, body)['profiles'], {'you': 'Me'})
+        self.request(path, body, 400)
+        with patch.object(store, 'snapshot', side_effect=AssertionError('loaded history')):
+            stats = self.request('session/stats?scope=all')
+        self.assertEqual(stats['marked_session_count'], 1)
+        for scope in ('ww', '', 'all&scope=teams'):
+            self.request('session/stats?scope=' + scope, status=400)
+        self.app.switch_tracker_mode('ww', session)
+        self.request(path, status=400)
+        self.request('session/stats?scope=all', status=400)
+        self.request(path, body | {'expected_tracker_mode': 'ww'}, 400)
+
     def test_read_only_stats_and_guarded_marker(self):
         store = self.app.store
         store.create_race('r', 'Crown City')

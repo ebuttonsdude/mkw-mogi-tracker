@@ -21,6 +21,7 @@ from .discord_rpc import DiscordPresence
 from .discord_activity import build_activity
 from .diagnostics import log_event
 from .store import TrackerStore
+from . import mogi_profiles
 from .capture import CaptureCoordinator
 from .chapters import format_resolve_edl
 from .cameras import CameraManager
@@ -787,9 +788,18 @@ def make_server(app, port=8765, host="127.0.0.1"):
                     with app.lock:
                         snapshot = app.snapshot()
                     self._send(200, snapshot)
-                elif path == "/api/session/stats":
+                elif path == "/api/mogi/profiles":
                     with app.lock:
-                        stats = app.store.session_stats()
+                        profiles = mogi_profiles.catalog(app)
+                    self._send(200, profiles)
+                elif path == "/api/session/stats":
+                    query = parse_qs(parsed.query, keep_blank_values=True)
+                    if query and (set(query) != {'scope'} or len(query['scope']) != 1):
+                        raise ValueError('Choose one statistics scope')
+                    scope = query.get('scope', ['session'])[0]
+                    with app.lock:
+                        stats = (app.store.session_stats() if scope == 'session'
+                                 else mogi_profiles.statistics(app, scope))
                         for row in stats["courses"]:
                             row["icon_url"] = app.course_images.icon_url(row["course"])
                     self._send(200, stats)
@@ -922,7 +932,7 @@ def make_server(app, port=8765, host="127.0.0.1"):
                         app.overlay_profiles.get(path.rsplit('/', 1)[1])
                     self._send(200, (STATIC / 'overlay.html').read_bytes(), 'text/html; charset=utf-8', frameable=True)
                 elif path in {"/", "/license", "/overlay", "/overlay.js", "/overlay.css", "/static/app.js", "/static/style.css",
-                              "/static/ww.js", "/static/fonts.js", "/static/favicon.js", "/static/overlay-profiles.js"}:
+                              "/static/ww.js", "/static/mogi-profiles.js", "/static/fonts.js", "/static/favicon.js", "/static/overlay-profiles.js"}:
                     name = {"/": "index.html", "/license": "legal.html", "/overlay": "overlay.html"}.get(path, path.rsplit("/", 1)[1])
                     target = STATIC / name
                     content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
@@ -1189,6 +1199,8 @@ def make_server(app, port=8765, host="127.0.0.1"):
                     return app.obs_connection.forget_password()
                 if self.command == "POST" and path == "/api/sessions":
                     return store.create_session(data.get("name"), data.get("expected_session_id"))
+                if self.command == "PATCH" and path == "/api/mogi/profiles":
+                    return mogi_profiles.save_profile(app, data)
                 if self.command == "PATCH" and path == "/api/session/you":
                     if set(data) != {"player_id", "expected_session_id"}:
                         raise ValueError("Provide expected_session_id and player_id (null to clear).")

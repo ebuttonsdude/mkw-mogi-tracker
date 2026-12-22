@@ -98,3 +98,18 @@ body[data-tracker-mode="ffa"] #view-standings { grid-template-columns:minmax(0,1
 
 .tracker-mode-field { display: grid; gap: 6px; }
 #mode-switch-warning { position: fixed; z-index: 100; max-width: min(22rem, calc(100vw - 16px)); padding: 8px 12px; border: 1px solid #ffaaaa; border-radius: 6px; background: #821d29; color: white; pointer-events: none; }
+
+#profile-editor { min-width: 0; padding: 0; border: 0; }
+#profile-editor legend { padding: 0; }
+#profile-editor .inline label { min-width: 0; flex: 1 1 14rem; }
+#profile-editor :is(input:not([type=checkbox]), select) { width: 100%; min-width: 0; }
+#profile-count { margin-inline-start: auto; }
+#profile-rows { max-height: 50vh; overflow: auto; margin: 12px 0; }
+.profile-row { display: grid; grid-template-columns: minmax(0,1fr) 10rem minmax(0,1fr); gap: 12px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.profile-row small { display: block; }
+.profile-warning { color: var(--amber); }
+.profile-change { color: var(--teal); }
+@media(max-width:700px) {
+  .profile-row { grid-template-columns: 1fr auto; gap: 4px; }
+  .profile-row select { grid-column: 1 / -1; }
+}

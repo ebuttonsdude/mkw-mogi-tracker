@@ -119,11 +119,14 @@ class TrackerStore:
         """Upgrade existing databases without replacing identities or results."""
         self._write("""CREATE TABLE IF NOT EXISTS history_folders (
             id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL)""")
+        self._write("""CREATE TABLE IF NOT EXISTS mogi_profiles (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL)""")
         additions = {
             "history_folders": [("lounge_id", "TEXT")],
             "recordings": [("fps", "TEXT")],
             "players": [("active", "INTEGER NOT NULL DEFAULT 1"),
-                        ("is_friend", "INTEGER NOT NULL DEFAULT 0 CHECK(is_friend IN (0,1))")],
+                        ("is_friend", "INTEGER NOT NULL DEFAULT 0 CHECK(is_friend IN (0,1))"),
+                        ("friend_profile_id", "TEXT")],
             "teams": [("active", "INTEGER NOT NULL DEFAULT 1"), ("color", "TEXT")],
             "sessions": [("folder_id", "TEXT REFERENCES history_folders(id)"),
                          ("format", "TEXT NOT NULL DEFAULT 'teams'"),
@@ -364,7 +367,7 @@ class TrackerStore:
             player = self._active("players", player_id)
             self._write("UPDATE sessions SET you_player_id=NULL WHERE id=? AND you_player_id=?",
                         (player["session_id"], player["id"]))
-            self._write("UPDATE players SET active=0, is_friend=0 WHERE id=?", (player["id"],))
+            self._write("UPDATE players SET active=0, is_friend=0, friend_profile_id=NULL WHERE id=?", (player["id"],))
         return self._get("players", player["id"])
 
     def set_you_player(self, player_id, expected_session_id):
@@ -372,7 +375,7 @@ class TrackerStore:
             self._expect_session(expected_session_id)
             if player_id is not None:
                 player_id = self.get_player(player_id)["id"]
-                self._write("UPDATE players SET is_friend=0 WHERE id=? AND is_friend=1", (player_id,))
+                self._write("UPDATE players SET is_friend=0, friend_profile_id=NULL WHERE id=? AND is_friend=1", (player_id,))
             self._write("UPDATE sessions SET you_player_id=? WHERE id=?", (player_id, expected_session_id))
         return self._get("sessions", expected_session_id)
 
@@ -384,7 +387,9 @@ class TrackerStore:
             player_id = self.get_player(player_id)["id"]
             if is_friend and player_id == self.active_session()["you_player_id"]:
                 raise ValueError("Choose a different player to compare with you")
-            self._write("UPDATE players SET is_friend=? WHERE id=?", (is_friend, player_id))
+            self._write("""UPDATE players SET is_friend=?,
+                friend_profile_id=CASE WHEN ? THEN friend_profile_id END WHERE id=?""",
+                        (is_friend, is_friend, player_id))
         return self._get("players", player_id)
 
     def delete_team(self, team_id):

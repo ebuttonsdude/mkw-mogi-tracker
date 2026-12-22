@@ -22,7 +22,7 @@ const tabSections = {
   standings: ['team-section', 'player-section', 'ww-section'], statistics: ['session-stats'],
   capture: ['capture-section', 'review-section'],
   videos: ['import-section', 'videos-section'], history: ['history-section', 'manual-section', 'editor-panel', 'timing-panel', 'evidence-panel', 'penalty-panel', 'ww-editor-panel'],
-  chapters: ['recordings-section'], overlays: ['overlay-section'], settings: ['settings-section', 'discord-section', 'backup-section', 'experimental-section']
+  chapters: ['recordings-section'], overlays: ['overlay-section'], settings: ['settings-section', 'discord-section', 'migration-section', 'backup-section', 'experimental-section']
 };
 let activeTab = 'standings';
 function selectTab(name, focus = false) {
@@ -804,25 +804,30 @@ function openWWEditor(id) {
   $('ww-editor-panel').scrollIntoView({block: 'start'});
   form.elements.position.focus();
 }
+$('mogi-stats-scope').onchange = loadSessionStats;
 let statsRequest = 0;
 async function loadSessionStats() {
   const request = ++statsRequest;
   const sessionId = state.session.id;
+  const scope = $('mogi-stats-scope').value;
+  const loaded = scope === 'session';
   const panel = $('session-stats');
   const folder = state.folders.find(item => item.id === state.session.folder_id);
-  $('stats-title').textContent = `Session statistics · ${folder?.name || sessionId}`;
+  $('stats-title').textContent = loaded ? `Session statistics · ${folder?.name || sessionId}` : 'Mogi statistics · All sessions';
+  $('stats-player-title').textContent = loaded ? 'Players' : 'You and friends';
   const current = () => request === statsRequest && activeTab === 'statistics' && state.session.id === sessionId;
-  if (panel.dataset.session !== sessionId) {
-    panel.dataset.session = sessionId;
+  const key = loaded ? sessionId : scope;
+  if (panel.dataset.scope !== key) {
+    panel.dataset.scope = key;
     $('compare-courses').checked = false;
     $('stats-summary').textContent = 'Loading statistics…';
     $('stats-you').textContent = '';
     $('stats-tables').hidden = true;
   }
   try {
-    const stats = await api('/api/session/stats');
+    const stats = await api(loaded ? '/api/session/stats' : `/api/session/stats?scope=${scope}`);
     if (!current()) return;
-    if (stats.session_id !== sessionId) throw new Error('Session changed. Refresh to see its statistics.');
+    if (loaded && stats.session_id !== sessionId) throw new Error('Session changed. Refresh to see its statistics.');
     renderSessionStats(stats);
   } catch (error) {
     if (!current()) return;
@@ -841,12 +846,16 @@ function renderSessionStats(stats) {
   const marked = stats.you_player_id != null;
   const count = stats.courses.reduce((total, course) => total + course.race_count, 0);
   const you = stats.players.find(player => player.player_id === stats.you_player_id);
-  $('stats-summary').textContent = count
+  const history = stats.session_count != null;
+  const coverage = history ? `You marked in ${stats.marked_session_count} of ${stats.session_count} sessions · ` : '';
+  $('stats-summary').textContent = coverage + (count
     ? `${count} confirmed ${count === 1 ? 'race' : 'races'} · Podiums count finishes in the top three.`
-    : 'No confirmed races in this session yet.';
-  $('stats-you').textContent = you
+    : history ? 'No confirmed races in this scope yet.' : 'No confirmed races in this session yet.');
+  $('stats-you').textContent = you?.race_count
     ? `Your average finish: ${average(you.average_finish)} · ${startCount(you.race_count)} · Best: ${you.best_finish} · ${you.podium_count} ${you.podium_count === 1 ? 'podium' : 'podiums'}`
-    : marked ? 'You have no confirmed starts yet.' : 'Choose “Set as you” in Standings to see your average finish.';
+    : marked ? 'You have no confirmed starts yet.'
+      : history ? 'Mark yourself across sessions to see your personal results.'
+        : 'Choose “Set as you” in Standings to see your average finish.';
   $('stats-tables').hidden = !count;
   if (!count) return;
   const friends = new Map(stats.friends.map(friend => [friend.player_id, friend.name]));
@@ -857,22 +866,26 @@ function renderSessionStats(stats) {
     names.add(name);
   }
   for (const [id, name] of friends) {
-    if (duplicates.has(name)) friends.set(id, `${name} · ${id.slice(0, 6)}`);
+    if (duplicates.has(name)) friends.set(id, `${name} · ${id.split(':').at(-1).slice(0, 6)}`);
   }
   const [players, playerRows] = table(['Player', 'Races', 'Best finish', 'Average finish', 'Podiums']);
   for (const player of stats.players) {
     const row = el('tr');
     const name = cell(row, friends.get(player.player_id) ?? player.name);
-    if (player.player_id === stats.you_player_id) markYou(row, name);
+    if (player.player_id === stats.you_player_id) {
+      if (history && player.name === 'You') row.classList.add('is-you');
+      else markYou(row, name);
+    }
     if (friends.has(player.player_id)) name.append(el('span', 'Friend', 'friend-badge'));
-    if (!player.active) name.append(el('span', 'Archived', 'muted'));
+    if (!history && !player.active) name.append(el('span', 'Archived', 'muted'));
     cell(row, player.race_count);
-    cell(row, player.best_finish);
+    cell(row, player.best_finish ?? '—');
     cell(row, average(player.average_finish));
     cell(row, player.podium_count);
     playerRows.append(row);
   }
-  $('stats-players').replaceChildren(players);
+  $('stats-players').replaceChildren(stats.players.length ? players :
+    el('p', 'No marked players have confirmed starts in this scope.', 'muted'));
   const toggle = $('compare-courses');
   $('compare-control').hidden = !friends.size;
   if (!friends.size) toggle.checked = false;

@@ -164,11 +164,13 @@ Not every RTX 50-series card has enough memory for NVFP4. Leave space for OBS an
 4. For mogi results, check all twelve names and their finishing order, then **confirm**. Partial finishing screenshots prefill only proven visible positions; unknown slots stay blank for you to complete.
 5. View **Standings**. Save a PNG from **Race history**, or show the OBS overlay.
 
-In Mogi Teams or FFA, click **Set as you** on your row in **Standings**. This highlights you and your current team on the overlay for that folder only. Choose another row to switch or **Clear You** to restore manual highlights. Older folders start unset; load one from **Race history** to mark yourself there too.
+In Mogi Teams or FFA, click **Set as you** on your row in **Standings**. This highlights you and your current team on the overlay for that folder only. Choose another row to switch or **Clear You** to restore manual highlights. To mark older folders without loading them, open **Settings → Migration**.
 
-Open **Statistics** for the loaded session’s confirmed races. Compare best finishes, averages and podiums, then check how often each course came up. Mark yourself to see your starts, best finish, podiums and average, plus your starts and average on each course.
+**Statistics** combines all your Mogi Teams and FFA sessions by default. Choose **Teams only**, **FFA only** or **Loaded session** to narrow the results. Your averages use your confirmed starts, not an average of sessions.
 
-Want to compare with friends? In **Standings**, click **Mark friend** on any other player’s row. In **Statistics**, turn on **Compare course averages** to see each player’s own starts and average, even without marking yourself. With **You** selected, **Head-to-head** shows wins, losses and both averages for races you played together. Expand a friend’s name for the course breakdown.
+In **Settings → Migration**, choose **You** or **+ Add friend**, enter a display name and type part of a player name. Review the suggested dropdowns and **Save selections**. Repeat for each friend. Different aliases can belong to the same person without changing any race names.
+
+In **Statistics**, turn on **Compare course averages** for each person’s own starts. **Head-to-head** shows wins, losses and both averages only for races you played together.
 
 In **Timestamps**, choose the recording by session folder, select **Plain text (.txt)** or **DaVinci Resolve markers (.edl)**, then click **Download Timestamps**. The EDL is for an exact **60 fps** timeline starting at **01:00:00:00**, not a 59.94 fps timeline. [Timestamp export and Resolve import instructions](https://ebuttonsdude.github.io/mkw-mogi-tracker/user-guide/#share-your-results).
 
